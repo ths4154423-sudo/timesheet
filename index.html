@@ -3247,7 +3247,13 @@ async function renderEmployeeLogin(){
   try{ document.body.classList.toggle('v2pre', !!localStorage.getItem('uiV2')); }catch(e){}
   app.innerHTML = '<div class="empty-state">טוען...</div>';
   // רק שמות לבחירה - הקודים האישיים נשארים בשרת
-  const res = await bridge('emp-list');
+  // השרת לפעמים "מתעורר" או מתעדכן (עד כדקה) – מנסים שוב לבד כמה פעמים לפני שמציגים שגיאה
+  let res = await bridge('emp-list');
+  for(let i = 1; !res.list && i <= 4; i++){
+    app.innerHTML = `<div class="empty-state">⏳ השרת מתעורר, רגע אחד... (ניסיון ${i + 1} מתוך 5)</div>`;
+    await new Promise(r => setTimeout(r, 6000));
+    res = await bridge('emp-list');
+  }
   if(!res.list){
     app.innerHTML = `
       <div class="center-stage">
