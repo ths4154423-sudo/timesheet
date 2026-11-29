@@ -3,7 +3,7 @@
 // הכי עדכנית מהשרת (כדי שלא תיתקעו שוב עם גרסה ישנה בלי לדעת למה). רק כשאין בכלל אינטרנט,
 // חוזר לגרסה השמורה מהפעם האחרונה שהאתר נטען בהצלחה.
 
-const CACHE_VERSION = 'v4'; // כל פעם שרוצים "לאלץ" ניקוי מטמון ישן, פשוט מעלים את המספר
+const CACHE_VERSION = 'v5'; // כל פעם שרוצים "לאלץ" ניקוי מטמון ישן, פשוט מעלים את המספר
 const CACHE_NAME = 'timesheet-cache-' + CACHE_VERSION;
 
 // קבצי הליבה שחייבים להיות זמינים גם בלי אינטרנט. אם קובץ מסוים לא קיים (שם שונה וכו'),
@@ -13,7 +13,7 @@ const CORE_ASSETS = [
   'index.html',
   'manifest.json',
   'logo.jpg',
-  'welcome.png',
+  'welcome.webp',
   'icon-192.png',
   'icon-512.png',
   'icon-512-maskable.png',

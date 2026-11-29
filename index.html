@@ -1535,9 +1535,9 @@ body.v2 .nt-tag{ border-radius:0 12px 12px 0; }
 html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px; }
 .guide-search{ margin-bottom:12px; } .guide-search input{ width:100%; }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<!-- ספריית האקסל הכבדה נטענת רק כשצריך אותה (ייבוא/ייצוא), כדי שהאתר ייפתח מהר -->
+<script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -2750,6 +2750,7 @@ function parseCellTime(value){
   return null;
 }
 async function parseExcelFile(file){
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -4398,7 +4399,7 @@ function showWelcomeSplash(emp, onDone){
     const text = 'וזכרת כי הוא הנותן לך כח לעשות חיל';
     // הפסוק נכנס מצד ימין ועולה לאורך קשת (חצי עיגול) בחלק העליון של המסך, מעל התמונה
     overlay.innerHTML = `
-      <img src="welcome.png" alt="" class="welcome-bg" />
+      <img src="welcome.webp" alt="" class="welcome-bg" />
       <svg class="welcome-arc" viewBox="0 0 400 170" aria-label="${escapeHtml(text)}">
         <defs><path id="welcomeArcPath" d="M 18 160 A 182 150 0 0 1 382 160" /></defs>
         <text class="welcome-arc-text" text-anchor="middle">
@@ -5439,6 +5440,7 @@ async function renderAdminSummary(){
 
 // דוח שכר חודשי לאקסל: גיליון "סיכום" (שורה לכל עובד) וגיליון "פירוט" (שורה לכל יום עבודה)
 async function exportPayrollReport(month){
+  try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }catch(e){ showToast('לא הצלחנו לטעון את רכיב האקסל – בדקו חיבור'); return; }
   if(typeof XLSX === 'undefined'){ showToast('ספריית האקסל לא נטענה. נסו לרענן את הדף.'); return; }
   const summary = [], detail = [];
   let sumHours = 0, sumPay = 0;
