@@ -1553,6 +1553,8 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 .ai-btns{ display:flex; gap:8px; margin-top:4px; }
 .ai-done{ color:#3D9A6C; font-weight:700; } .ai-done.no{ color:#5B7186; }
 .ai-err{ color:#A23E30; font-size:13px; margin-top:4px; }
+.ai-typing{ display:inline-flex; gap:4px; padding:4px 2px; } .ai-typing i{ width:7px; height:7px; border-radius:50%; background:#8a9bab; animation:aiDot 1s infinite ease-in-out; } .ai-typing i:nth-child(2){ animation-delay:.15s; } .ai-typing i:nth-child(3){ animation-delay:.3s; }
+@keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
 .ai-form input{ flex:1; padding:10px 12px; border:1px solid #cbd8e3; border-radius:22px; font:inherit; font-size:15px; color:#12293F; background:#fff; }
 </style>
@@ -10994,11 +10996,12 @@ function openAiAssistant(emp){
   bubble('bot', 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
   msgs.forEach(m => bubble(m.role === 'user' ? 'me' : 'bot', escapeHtml(m.text)));
   setTimeout(() => input.focus(), 50);
+  bridge('ai-assist', { warm: true }).catch(() => {});
   ov.querySelector('#aiForm').onsubmit = async (ev) => {
     ev.preventDefault();
     const text = input.value.trim(); if(!text) return;
     input.value = ''; bubble('me', escapeHtml(text)); msgs.push({ role: 'user', text });
-    const wait = bubble('bot', '<span class="ai-dots">רגע…</span>');
+    const wait = bubble('bot', '<span class="ai-typing"><i></i><i></i><i></i></span>');
     const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12) });
     wait.remove();
     if(!res || res.error){
