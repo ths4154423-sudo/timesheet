@@ -1556,6 +1556,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 .ai-err{ color:#A23E30; font-size:13px; margin-top:4px; }
 .ai-typing{ display:inline-flex; gap:4px; padding:4px 2px; } .ai-typing i{ width:7px; height:7px; border-radius:50%; background:#8a9bab; animation:aiDot 1s infinite ease-in-out; } .ai-typing i:nth-child(2){ animation-delay:.15s; } .ai-typing i:nth-child(3){ animation-delay:.3s; }
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+.ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
 .ai-form input{ flex:1; padding:10px 12px; border:1px solid #cbd8e3; border-radius:22px; font:inherit; font-size:15px; color:#12293F; background:#fff; }
 </style>
@@ -10984,6 +10985,29 @@ async function aiApply(emp, actions){
 function aiHistKey(empId){ return 'aiChat:' + empId; }
 function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60) : []; }catch(e){ return []; } }
 function aiSaveHist(empId, list){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(list.slice(-60))); }catch(e){} }
+// קריאת קובץ לעוזר: תמונה מוקטנת ל-JPEG, PDF כמו שהוא, אקסל/CSV/טקסט – כטקסט
+function aiB64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
+async function aiReadFile(f){
+  const name = f.name || 'file', low = name.toLowerCase();
+  if(/^image\//.test(f.type)){
+    const url = URL.createObjectURL(f);
+    try{
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      return { name, type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+    } finally { URL.revokeObjectURL(url); }
+  }
+  if(f.type === 'application/pdf' || low.endsWith('.pdf')) return { name, type: 'application/pdf', data: await aiB64(f) };
+  if(/\.(xlsx|xls)$/.test(low)){
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    return { name, text: wb.SheetNames.slice(0, 5).map(n => '--- ' + n + ' ---\n' + XLSX.utils.sheet_to_csv(wb.Sheets[n], { dateNF: 'yyyy-mm-dd' })).join('\n') };
+  }
+  if(/\.(csv|txt)$/.test(low) || /^text\//.test(f.type)) return { name, text: await f.text() };
+  throw new Error('type');
+}
 function openAiAssistant(emp){
   if(!emp) return;
   stopChatHomeWatch();
@@ -10997,8 +11021,11 @@ function openAiAssistant(emp){
         <span style="flex:1;"><b>העוזר שלי</b><span class="wa-room-sub" id="aiSub">תיקון שעות וימי חופש</span></span>
         <button type="button" class="wa-back" id="aiClear" title="ניקוי השיחה" aria-label="ניקוי השיחה">${WAI.trash}</button></div>
       <div class="wa-chat wa-room-chat" id="chatBody"></div>
+      <div class="ai-filebar" id="aiFileBar" hidden></div>
       <div class="wa-compose">
-        <div class="wa-inputwrap"><textarea rows="1" maxlength="500" placeholder="למשל: אתמול התחלתי ב-8:15" id="chatInput"></textarea></div>
+        <div class="wa-inputwrap"><textarea rows="1" maxlength="500" placeholder="למשל: אתמול התחלתי ב-8:15" id="chatInput"></textarea>
+          <button type="button" class="wa-in-btn" id="aiAttach" title="צירוף תמונה או קובץ" aria-label="צירוף תמונה או קובץ">${WAI.attach}</button>
+          <input type="file" id="aiFile" accept="image/*,application/pdf,.xlsx,.xls,.csv,.txt" hidden /></div>
         <button type="button" class="wa-btn send" id="chatSend" title="שליחה" style="display:flex;">${WAI.send}</button>
       </div>
     </div>`;
@@ -11016,18 +11043,34 @@ function openAiAssistant(emp){
   input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){ e.preventDefault(); send(); } });
   document.getElementById('chatSend').onclick = () => send();
   let busy = false;
+  let file = null;
+  const fileBar = document.getElementById('aiFileBar');
+  const showFile = () => { fileBar.hidden = !file; fileBar.innerHTML = file ? `📎 <span>${escapeHtml(file.name)}</span><button type="button" class="wa-back" id="aiFileX" aria-label="הסרת הקובץ">✕</button>` : ''; if(file) document.getElementById('aiFileX').onclick = () => { file = null; showFile(); }; };
+  document.getElementById('aiAttach').onclick = () => document.getElementById('aiFile').click();
+  document.getElementById('aiFile').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return; if(f.size > 10 * 1024 * 1024){ showToast('הקובץ גדול מדי (עד 10MB)'); return; } file = f; showFile(); input.focus(); };
   async function send(){
-    const text = input.value.trim(); if(!text || busy) return;
-    busy = true; input.value = ''; fit();
+    let text = input.value.trim(); if((!text && !file) || busy) return;
+    busy = true;
+    let filePayload = null;
+    if(file){
+      document.getElementById('aiSub').textContent = 'קורא את הקובץ…';
+      filePayload = await aiReadFile(file).catch(e => ({ error: e.message || 'read' }));
+      document.getElementById('aiSub').textContent = 'תיקון שעות וימי חופש';
+      if(filePayload.error){ busy = false; showToast(filePayload.error === 'type' ? 'אפשר לצרף תמונה, PDF, אקסל או קובץ טקסט' : 'לא הצלחנו לקרוא את הקובץ'); return; }
+      if(!text) text = 'קרא את הקובץ ועדכן לפיו.';
+      text = '📎 ' + file.name + '\n' + text;
+      file = null; showFile();
+    }
+    input.value = ''; fit();
     const at = new Date().toISOString();
     row(true, escapeHtml(text).replace(/\n/g, '<br>'), at); msgs.push({ role: 'user', text, at }); aiSaveHist(emp.id, msgs);
     const wait = document.createElement('div'); wait.className = 'wa-row in'; wait.innerHTML = '<div class="wa-bubble"><span class="wa-dots"><i></i><i></i><i></i></span></div>'; body.appendChild(wait); toBottom();
     document.getElementById('aiSub').textContent = 'מקליד…';
-    const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12).map(m => ({ role: m.role, text: m.text })) });
+    const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12).map(m => ({ role: m.role, text: m.text })), file: filePayload || undefined });
     wait.remove(); busy = false;
     const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'תיקון שעות וימי חופש';
     if(!res || res.error){
-      const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
+      const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
     const m = { role: 'assistant', text: res.reply, at: new Date().toISOString() }; msgs.push(m); aiSaveHist(emp.id, msgs);
