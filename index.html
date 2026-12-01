@@ -9153,7 +9153,7 @@ async function renderChatHome(role){
     <div class="wa-filters" id="waFilters"><button type="button" data-flt="all" class="on">הכל</button><button type="button" data-flt="unread">לא נקראו</button><button type="button" data-flt="groups">קבוצות</button><button type="button" data-flt="pinned">מוצמדות</button></div>
     <div id="chatSearchResults"></div>
     <div class="card wa-list" id="chatListCard">
-      ${role !== 'mgr' && state.currentEmployee && !state.currentEmployee.chatOnly ? `<button type="button" class="wa-contact" id="chatAiRow"><span class="wa-avatar" style="background:#E3F2EC; font-size:22px;">🤖</span><span class="wa-c-main"><span class="wa-c-top"><b>העוזר שלי</b></span><span class="wa-c-bottom"><span class="wa-c-prev">תיקון שעות וימי חופש במילים פשוטות</span></span></span></button>` : ''}
+      ${role !== 'mgr' && state.currentEmployee && !state.currentEmployee.chatOnly ? `<button type="button" class="wa-contact" id="chatAiRow"><span class="wa-avatar" style="background:#E3F2EC; font-size:22px;">🤖</span><span class="wa-c-main"><span class="wa-c-top"><b>העוזר שלי</b></span><span class="wa-c-bottom"><span class="wa-c-prev">${escapeHtml(((aiLoadHist(state.currentEmployee.id).filter(m => !m.hidden).pop() || {}).text || "תיקון שעות וימי חופש במילים פשוטות").slice(0, 60))}</span></span></span></button>` : ''}
 
       ${(() => { const n = rows.filter(r => chatArchived(chatIdWith(me, r.c.id))).length; return n ? `<button type="button" class="wa-contact wa-arch-row" id="chatArchToggle"><span class="wa-avatar" style="background:none; font-size:22px;">🗄</span><span class="wa-c-main"><b>בארכיון</b></span><span class="wa-c-unread" style="background:#8696A0;">${n}</span></button>` : ''; })()}
       ${rows.map(r => `
@@ -10977,55 +10977,72 @@ async function aiApply(emp, actions){
   }
   return true;
 }
+// "העוזר שלי" נפתח כשיחה רגילה בצ'אט (מסך מלא). ההיסטוריה נשמרת במכשיר בלבד.
+function aiHistKey(empId){ return 'aiChat:' + empId; }
+function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60) : []; }catch(e){ return []; } }
+function aiSaveHist(empId, list){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(list.slice(-60))); }catch(e){} }
 function openAiAssistant(emp){
-  if(document.getElementById('aiModal')) return;
-  const msgs = state._aiMsgs = state._aiMsgs && state._aiMsgs.empId === emp.id ? state._aiMsgs : Object.assign([], { empId: emp.id });
-  const ov = document.createElement('div');
-  ov.id = 'aiModal'; ov.className = 'ai-ov';
-  ov.innerHTML = `<div class="ai-box" role="dialog" aria-label="העוזר שלי">
-    <div class="ai-top"><b>🤖 העוזר שלי</b><button type="button" class="ai-x" aria-label="סגירה">✕</button></div>
-    <div class="ai-log" id="aiLog"></div>
-    <form class="ai-form" id="aiForm"><input id="aiInput" autocomplete="off" placeholder="למשל: אתמול התחלתי ב-8:15" maxlength="500"/><button type="submit" class="btn small">שליחה</button></form>
-  </div>`;
-  document.body.appendChild(ov);
-  const log = ov.querySelector('#aiLog'), input = ov.querySelector('#aiInput');
-  const close = () => ov.remove();
-  ov.querySelector('.ai-x').onclick = close;
-  ov.onclick = e => { if(e.target === ov) close(); };
-  const bubble = (role, html) => { const d = document.createElement('div'); d.className = 'ai-b ' + role; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
-  bubble('bot', 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
-  msgs.forEach(m => bubble(m.role === 'user' ? 'me' : 'bot', escapeHtml(m.text)));
-  setTimeout(() => input.focus(), 50);
+  if(!emp) return;
+  stopChatHomeWatch();
+  if(state._chatWatch){ try{ state._chatWatch(); }catch(e){} state._chatWatch = null; }
+  state._chatOpenId = 'ai';
+  const msgs = aiLoadHist(emp.id);
+  app.innerHTML = `
+    <div class="card wa-room">
+      <div class="wa-room-head"><button type="button" class="wa-back" id="chatRoomBack" aria-label="חזרה">${WAI.back}</button>
+        <span class="wa-avatar" style="background:#E3F2EC; font-size:22px;">🤖</span>
+        <span style="flex:1;"><b>העוזר שלי</b><span class="wa-room-sub" id="aiSub">תיקון שעות וימי חופש</span></span>
+        <button type="button" class="wa-back" id="aiClear" title="ניקוי השיחה" aria-label="ניקוי השיחה">${WAI.trash}</button></div>
+      <div class="wa-chat wa-room-chat" id="chatBody"></div>
+      <div class="wa-compose">
+        <div class="wa-inputwrap"><textarea rows="1" maxlength="500" placeholder="למשל: אתמול התחלתי ב-8:15" id="chatInput"></textarea></div>
+        <button type="button" class="wa-btn send" id="chatSend" title="שליחה" style="display:flex;">${WAI.send}</button>
+      </div>
+    </div>`;
+  const body = document.getElementById('chatBody'), input = document.getElementById('chatInput');
+  document.getElementById('chatRoomBack').onclick = () => renderChatHome('emp');
+  const toBottom = () => { body.scrollTop = body.scrollHeight; };
+  const row = (mine, html, at) => { const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); toBottom(); return d.firstElementChild; };
+  const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
+  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', escapeHtml(m.text).replace(/\n/g, '<br>'), m.at); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
+  paint();
+  document.getElementById('aiClear').onclick = () => { msgs.length = 0; aiSaveHist(emp.id, msgs); paint(); };
   bridge('ai-assist', { warm: true }).catch(() => {});
-  ov.querySelector('#aiForm').onsubmit = async (ev) => {
-    ev.preventDefault();
-    const text = input.value.trim(); if(!text) return;
-    input.value = ''; bubble('me', escapeHtml(text)); msgs.push({ role: 'user', text });
-    const wait = bubble('bot', '<span class="ai-typing"><i></i><i></i><i></i></span>');
-    const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12) });
-    wait.remove();
+  const fit = () => { input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px'; };
+  input.addEventListener('input', fit);
+  input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){ e.preventDefault(); send(); } });
+  document.getElementById('chatSend').onclick = () => send();
+  let busy = false;
+  async function send(){
+    const text = input.value.trim(); if(!text || busy) return;
+    busy = true; input.value = ''; fit();
+    const at = new Date().toISOString();
+    row(true, escapeHtml(text).replace(/\n/g, '<br>'), at); msgs.push({ role: 'user', text, at }); aiSaveHist(emp.id, msgs);
+    const wait = document.createElement('div'); wait.className = 'wa-row in'; wait.innerHTML = '<div class="wa-bubble"><span class="wa-dots"><i></i><i></i><i></i></span></div>'; body.appendChild(wait); toBottom();
+    document.getElementById('aiSub').textContent = 'מקליד…';
+    const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12).map(m => ({ role: m.role, text: m.text })) });
+    wait.remove(); busy = false;
+    const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'תיקון שעות וימי חופש';
     if(!res || res.error){
-      const err = { 'not-configured': 'העוזר החכם עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
-      msgs.pop(); bubble('bot err', err); return;
+      const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
+      msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
-    msgs.push({ role: 'assistant', text: res.reply });
-    const b = bubble('bot', escapeHtml(res.reply));
-    if(res.actions && res.actions.length){
-      const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
-      const card = document.createElement('div'); card.className = 'ai-card';
-      card.innerHTML = res.actions.map(a => `<div class="ai-act">${aiDescribe(a, hours)}</div>`).join('') + '<div class="ai-btns"><button type="button" class="btn small ai-ok">✓ אישור</button><button type="button" class="btn ghost small ai-no">ביטול</button></div><div class="ai-err"></div>';
-      b.appendChild(card); log.scrollTop = log.scrollHeight;
-      card.querySelector('.ai-no').onclick = () => { card.querySelector('.ai-btns').innerHTML = '<span class="ai-done no">בוטל</span>'; msgs.push({ role: 'user', text: '(ביטלתי את השינוי)' }); };
-      card.querySelector('.ai-ok').onclick = async (e) => {
-        const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'רגע…';
-        const ok = await aiApply(emp, res.actions);
-        if(ok !== true){ btn.disabled = false; btn.textContent = '✓ אישור'; card.querySelector('.ai-err').textContent = ok; return; }
-        card.querySelector('.ai-btns').innerHTML = '<span class="ai-done">✓ עודכן</span>';
-        msgs.push({ role: 'user', text: '(אישרתי, השינוי נשמר)' });
-        if(state.currentEmployee && state.currentEmployee.id === emp.id && !document.getElementById('chatRoot')) renderEmployeeDashboard(emp, null, false).catch(() => {});
-      };
-    }
-  };
+    const m = { role: 'assistant', text: res.reply, at: new Date().toISOString() }; msgs.push(m); aiSaveHist(emp.id, msgs);
+    const b = row(false, escapeHtml(res.reply).replace(/\n/g, '<br>'), m.at);
+    if(!res.actions || !res.actions.length) return;
+    const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
+    const card = document.createElement('div'); card.className = 'ai-card';
+    card.innerHTML = res.actions.map(a => `<div class="ai-act">${aiDescribe(a, hours)}</div>`).join('') + '<div class="ai-btns"><button type="button" class="btn small ai-ok">✓ אישור</button><button type="button" class="btn ghost small ai-no">ביטול</button></div><div class="ai-err"></div>';
+    b.insertBefore(card, b.querySelector('.wa-time')); toBottom();
+    const mark = (st) => { m.status = st; msgs.push({ role: 'user', text: st === 'ok' ? '(אישרתי, השינוי נשמר)' : '(ביטלתי את השינוי)', at: new Date().toISOString(), hidden: true }); aiSaveHist(emp.id, msgs); };
+    card.querySelector('.ai-no').onclick = () => { card.querySelector('.ai-btns').innerHTML = '<span class="ai-done no">בוטל</span>'; mark('no'); };
+    card.querySelector('.ai-ok').onclick = async (e) => {
+      const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'רגע…';
+      const ok = await aiApply(emp, res.actions);
+      if(ok !== true){ btn.disabled = false; btn.textContent = '✓ אישור'; card.querySelector('.ai-err').textContent = ok; return; }
+      card.querySelector('.ai-btns').innerHTML = '<span class="ai-done">✓ עודכן</span>'; mark('ok');
+    };
+  }
 }
 async function openEmpDocs(empId, empName, isMgr){
   const ov = document.createElement('div'); ov.className = 'wa-media';
