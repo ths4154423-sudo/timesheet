@@ -3645,8 +3645,8 @@ function renderEmployeeGuide(emp){
       <b>שכחתי לסיים הפסקה:</b> בזמן ההפסקה לוחצים <b>"שכחתי לסיים – עדכון שעה"</b>.<br>
       <b>שכחתי לדווח יציאה:</b> כשנכנסים לאתר יופיע חלון "יש יום עבודה פתוח" – לוחצים <b>"עדכון שעת סיום"</b>.<br>
       <b>טעות בשעות של יום קודם:</b> <b>רישומי החודש ← עריכה</b> ליד היום. חודש שהמנהל נעל – אי אפשר לשנות.`)}
-    ${sec('🤖', 'עוזר חכם', `
-      לוחצים <b>🤖 עוזר</b> למעלה וכותבים במילים פשוטות מה לתקן, למשל: <b>"ביום שלישי התחלתי ב-8:15"</b>, <b>"תוסיף הפסקה אתמול 12:00–12:30"</b>, <b>"חופשה מ-5 עד 7"</b>.<br>
+    ${sec('🤖', 'העוזר שלי', `
+      לוחצים <b>🤖 עוזר</b> למעלה, או על <b>"העוזר שלי"</b> ברשימת הצ׳אטים, וכותבים במילים פשוטות מה לתקן, למשל: <b>"ביום שלישי התחלתי ב-8:15"</b>, <b>"תוסיף הפסקה אתמול 12:00–12:30"</b>, <b>"חופשה מ-5 עד 7"</b>.<br>
       העוזר מציג את השינוי (לפני ← אחרי), ו<b>רק אחרי לחיצה על "✓ אישור"</b> הוא נשמר. חודש נעול – אי אפשר לשנות.`)}
     ${sec('✔', 'משימות', `
       המשימות של היום קופצות בכניסה לאתר, ונמצאות גם בכפתור <b>✔ משימות</b>. מסמנים ✔ כשמסיימים.<br>
@@ -9151,6 +9151,7 @@ async function renderChatHome(role){
     <div class="wa-filters" id="waFilters"><button type="button" data-flt="all" class="on">הכל</button><button type="button" data-flt="unread">לא נקראו</button><button type="button" data-flt="groups">קבוצות</button><button type="button" data-flt="pinned">מוצמדות</button></div>
     <div id="chatSearchResults"></div>
     <div class="card wa-list" id="chatListCard">
+      ${role !== 'mgr' && state.currentEmployee && !state.currentEmployee.chatOnly ? `<button type="button" class="wa-contact" id="chatAiRow"><span class="wa-avatar" style="background:#E3F2EC; font-size:22px;">🤖</span><span class="wa-c-main"><span class="wa-c-top"><b>העוזר שלי</b></span><span class="wa-c-bottom"><span class="wa-c-prev">תיקון שעות וימי חופש במילים פשוטות</span></span></span></button>` : ''}
 
       ${(() => { const n = rows.filter(r => chatArchived(chatIdWith(me, r.c.id))).length; return n ? `<button type="button" class="wa-contact wa-arch-row" id="chatArchToggle"><span class="wa-avatar" style="background:none; font-size:22px;">🗄</span><span class="wa-c-main"><b>בארכיון</b></span><span class="wa-c-unread" style="background:#8696A0;">${n}</span></button>` : ''; })()}
       ${rows.map(r => `
@@ -9214,6 +9215,8 @@ async function renderChatHome(role){
   const fl = document.getElementById('waFullLogout');
   if(fl) fl.onclick = () => { state.currentEmployee = null; clearSession(); logoutAuth().catch(() => {}); renderLanding(); };
   target.querySelectorAll('[data-chat-open]').forEach(b => b.onclick = () => { if(b._lp){ b._lp = false; return; } renderChatRoom(role, b.dataset.chatOpen); });
+  const aiRow = document.getElementById('chatAiRow');
+  if(aiRow) aiRow.onclick = () => openAiAssistant(state.currentEmployee);
   // ארכיון: לחיצה ארוכה (טלפון) או קליק ימני (מחשב) על שיחה ברשימה
   const archT = document.getElementById('chatArchToggle');
   if(archT) archT.onclick = () => { const on = !document.getElementById('chatListCard').classList.toggle('show-arch'); archT.querySelector('b').textContent = on ? 'בארכיון' : 'הסתרת הארכיון'; };
@@ -10977,8 +10980,8 @@ function openAiAssistant(emp){
   const msgs = state._aiMsgs = state._aiMsgs && state._aiMsgs.empId === emp.id ? state._aiMsgs : Object.assign([], { empId: emp.id });
   const ov = document.createElement('div');
   ov.id = 'aiModal'; ov.className = 'ai-ov';
-  ov.innerHTML = `<div class="ai-box" role="dialog" aria-label="עוזר חכם">
-    <div class="ai-top"><b>🤖 עוזר חכם</b><button type="button" class="ai-x" aria-label="סגירה">✕</button></div>
+  ov.innerHTML = `<div class="ai-box" role="dialog" aria-label="העוזר שלי">
+    <div class="ai-top"><b>🤖 העוזר שלי</b><button type="button" class="ai-x" aria-label="סגירה">✕</button></div>
     <div class="ai-log" id="aiLog"></div>
     <form class="ai-form" id="aiForm"><input id="aiInput" autocomplete="off" placeholder="למשל: אתמול התחלתי ב-8:15" maxlength="500"/><button type="submit" class="btn small">שליחה</button></form>
   </div>`;
@@ -11005,7 +11008,7 @@ function openAiAssistant(emp){
     msgs.push({ role: 'assistant', text: res.reply });
     const b = bubble('bot', escapeHtml(res.reply));
     if(res.actions && res.actions.length){
-      const hours = await loadHours(emp.id);
+      const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
       const card = document.createElement('div'); card.className = 'ai-card';
       card.innerHTML = res.actions.map(a => `<div class="ai-act">${aiDescribe(a, hours)}</div>`).join('') + '<div class="ai-btns"><button type="button" class="btn small ai-ok">✓ אישור</button><button type="button" class="btn ghost small ai-no">ביטול</button></div><div class="ai-err"></div>';
       b.appendChild(card); log.scrollTop = log.scrollHeight;
