@@ -11019,7 +11019,7 @@ function openAiAssistant(emp){
     <div class="card wa-room">
       <div class="wa-room-head"><button type="button" class="wa-back" id="chatRoomBack" aria-label="חזרה">${WAI.back}</button>
         <span class="wa-avatar" style="background:#E3F2EC; font-size:22px;">🤖</span>
-        <span style="flex:1;"><b>העוזר שלי</b><span class="wa-room-sub" id="aiSub">תיקון שעות וימי חופש</span></span>
+        <span style="flex:1;"><b>העוזר שלי</b><span class="wa-room-sub" id="aiSub">שעות, שאלות על האתר וכל נושא</span></span>
         <button type="button" class="wa-back" id="aiClear" title="ניקוי השיחה" aria-label="ניקוי השיחה">${WAI.trash}</button></div>
       <div class="wa-chat wa-room-chat" id="chatBody"></div>
       <div class="ai-filebar" id="aiFileBar" hidden></div>
@@ -11059,7 +11059,7 @@ function openAiAssistant(emp){
     mic.classList.add('rec'); document.getElementById('aiSub').textContent = '🎤 מקשיב… דברו עכשיו';
     rec.onresult = (e) => { let t = ''; for(const r of e.results){ t += r[0].transcript; if(r.isFinal) finalText = t; } input.value = t; fit(); };
     rec.onerror = (e) => { if(e.error === 'not-allowed' || e.error === 'service-not-allowed') showToast('צריך לאשר גישה למיקרופון'); else if(e.error !== 'no-speech' && e.error !== 'aborted') showToast('הדיבור לא נקלט. נסו שוב.'); };
-    rec.onend = () => { rec = null; mic.classList.remove('rec'); const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'תיקון שעות וימי חופש'; syncBtns(); if((finalText || input.value).trim()) send(); };
+    rec.onend = () => { rec = null; mic.classList.remove('rec'); const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'שעות, שאלות על האתר וכל נושא'; syncBtns(); if((finalText || input.value).trim()) send(); };
     try{ rec.start(); }catch(e){ rec = null; mic.classList.remove('rec'); }
   };
   let file = null;
@@ -11074,7 +11074,7 @@ function openAiAssistant(emp){
     if(file){
       document.getElementById('aiSub').textContent = 'קורא את הקובץ…';
       filePayload = await aiReadFile(file).catch(e => ({ error: e.message || 'read' }));
-      document.getElementById('aiSub').textContent = 'תיקון שעות וימי חופש';
+      document.getElementById('aiSub').textContent = 'שעות, שאלות על האתר וכל נושא';
       if(filePayload.error){ busy = false; showToast(filePayload.error === 'type' ? 'אפשר לצרף תמונה, PDF, אקסל או קובץ טקסט' : 'לא הצלחנו לקרוא את הקובץ'); return; }
       if(!text) text = 'קרא את הקובץ ועדכן לפיו.';
       text = '📎 ' + file.name + '\n' + text;
@@ -11087,7 +11087,7 @@ function openAiAssistant(emp){
     document.getElementById('aiSub').textContent = 'מקליד…';
     const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12).map(m => ({ role: m.role, text: m.text })), file: filePayload || undefined });
     wait.remove(); busy = false;
-    const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'תיקון שעות וימי חופש';
+    const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'שעות, שאלות על האתר וכל נושא';
     if(!res || res.error){
       const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
