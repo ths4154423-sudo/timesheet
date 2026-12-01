@@ -1534,6 +1534,27 @@ body.v2 .nt-tag{ border-radius:0 12px 12px 0; }
 .nt-pause{ flex:0 0 auto; border:none; background:rgba(255,255,255,.12); color:#fff; width:30px; height:26px; border-radius:8px; margin:0 4px; cursor:pointer; font-size:12px; }
 html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px; }
 .guide-search{ margin-bottom:12px; } .guide-search input{ width:100%; }
+/* עוזר חכם */
+.ai-ov{ position:fixed; inset:0; background:rgba(10,25,40,.45); z-index:9000; display:flex; align-items:flex-end; justify-content:center; }
+.ai-box{ background:#fff; color:#12293F; width:min(520px,100%); height:min(640px,88vh); border-radius:18px 18px 0 0; display:flex; flex-direction:column; box-shadow:0 -8px 30px rgba(0,0,0,.2); }
+@media (min-width:700px){ .ai-ov{ align-items:center; } .ai-box{ border-radius:18px; } }
+.ai-top{ display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #e3ebf2; font-size:17px; }
+.ai-x{ background:none; border:0; font-size:20px; cursor:pointer; color:#5B7186; }
+.ai-log{ flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px; background:#F3F8FC; }
+.ai-b{ max-width:88%; padding:9px 12px; border-radius:14px; line-height:1.55; font-size:14.5px; white-space:pre-wrap; }
+.ai-b.me{ align-self:flex-start; background:#D9F2E5; }
+.ai-b.bot{ align-self:flex-end; background:#fff; border:1px solid #e3ebf2; }
+.ai-b.err{ color:#A23E30; }
+.ai-ex{ margin-top:6px; font-size:12.5px; color:#5B7186; }
+.ai-card{ margin-top:8px; border-top:1px dashed #cbd8e3; padding-top:8px; white-space:normal; }
+.ai-act{ background:#F3F8FC; border-radius:10px; padding:7px 10px; margin-bottom:6px; font-size:14px; }
+.ai-act-h{ font-weight:700; margin-bottom:2px; }
+.ai-act s{ color:#8a9bab; }
+.ai-btns{ display:flex; gap:8px; margin-top:4px; }
+.ai-done{ color:#3D9A6C; font-weight:700; } .ai-done.no{ color:#5B7186; }
+.ai-err{ color:#A23E30; font-size:13px; margin-top:4px; }
+.ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
+.ai-form input{ flex:1; padding:10px 12px; border:1px solid #cbd8e3; border-radius:22px; font:inherit; font-size:15px; color:#12293F; background:#fff; }
 </style>
 <!-- ספריית האקסל הכבדה נטענת רק כשצריך אותה (ייבוא/ייצוא), כדי שהאתר ייפתח מהר -->
 <script defer src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
@@ -3624,6 +3645,9 @@ function renderEmployeeGuide(emp){
       <b>שכחתי לסיים הפסקה:</b> בזמן ההפסקה לוחצים <b>"שכחתי לסיים – עדכון שעה"</b>.<br>
       <b>שכחתי לדווח יציאה:</b> כשנכנסים לאתר יופיע חלון "יש יום עבודה פתוח" – לוחצים <b>"עדכון שעת סיום"</b>.<br>
       <b>טעות בשעות של יום קודם:</b> <b>רישומי החודש ← עריכה</b> ליד היום. חודש שהמנהל נעל – אי אפשר לשנות.`)}
+    ${sec('🤖', 'עוזר חכם', `
+      לוחצים <b>🤖 עוזר</b> למעלה וכותבים במילים פשוטות מה לתקן, למשל: <b>"ביום שלישי התחלתי ב-8:15"</b>, <b>"תוסיף הפסקה אתמול 12:00–12:30"</b>, <b>"חופשה מ-5 עד 7"</b>.<br>
+      העוזר מציג את השינוי (לפני ← אחרי), ו<b>רק אחרי לחיצה על "✓ אישור"</b> הוא נשמר. חודש נעול – אי אפשר לשנות.`)}
     ${sec('✔', 'משימות', `
       המשימות של היום קופצות בכניסה לאתר, ונמצאות גם בכפתור <b>✔ משימות</b>. מסמנים ✔ כשמסיימים.<br>
       אפשר <b>להגיב למנהל</b> על כל משימה – בטקסט, בקובץ או בהקלטה, והתגובות מופיעות כשיחה. משימה עם קובץ מצורף – לוחצים עליו לפתיחה, או <b>"↪ לצ׳אט"</b> כדי לשתף.<br>
@@ -6657,7 +6681,7 @@ async function renderEmployeeDashboard(emp, editingId, useCache){
   state.currentEmployee = emp;
   const empSettings = await getEmpSettings(emp.id);
   applyEmployeeTheme(empSettings);
-  setHeader('שלום, ' + emp.name, (empSettings.hideMirror ? '' : '<span class="mirror-grp" style="display:inline-flex; gap:2px;"><button class="btn ghost small" id="mirrorBtn" title="מראה">🪞 מראה</button><button class="btn ghost small" id="hideMirrorBtn" title="הסתרת המראה" style="padding-inline:8px;">✕</button></span> ') + '<button class="btn ghost small" id="chatBtn">💬 צ׳אט<span id="chatBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="tasksBtn">✔ משימות<span id="tasksBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="settingsBtn">⚙️ הגדרות</button> <button class="logout-link" id="logoutBtn" title="התנתקות"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><polyline points="8 7 3 12 8 17"/><line x1="3" y1="12" x2="15" y2="12"/></svg>התנתקות</button>');
+  setHeader('שלום, ' + emp.name, (empSettings.hideMirror ? '' : '<span class="mirror-grp" style="display:inline-flex; gap:2px;"><button class="btn ghost small" id="mirrorBtn" title="מראה">🪞 מראה</button><button class="btn ghost small" id="hideMirrorBtn" title="הסתרת המראה" style="padding-inline:8px;">✕</button></span> ') + '<button class="btn ghost small" id="chatBtn">💬 צ׳אט<span id="chatBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="tasksBtn">✔ משימות<span id="tasksBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="aiBtn" title="עוזר חכם">🤖 עוזר</button> <button class="btn ghost small" id="settingsBtn">⚙️ הגדרות</button> <button class="logout-link" id="logoutBtn" title="התנתקות"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><polyline points="8 7 3 12 8 17"/><line x1="3" y1="12" x2="15" y2="12"/></svg>התנתקות</button>');
   setTimeout(() => maybeBirthdayGreeting(emp), 600);
   setTimeout(() => maybeV2Promo(emp, empSettings), 2200);
   // השעון העגול מתחיל רק אחרי שהמסך נבנה (הנתונים נטענים קודם)
@@ -10883,6 +10907,120 @@ function headsUp(who, where, body, onOpen, onReply){
 
 // ================= תיק עובד: empDocs/<עובד>.items [{id, name, cat, fileId, fileType, at, by}] =================
 const DOC_CATS = { payslip: '💵 תלושי שכר', forms: '📝 טפסים (101 וכו׳)', contract: '📃 חוזה והסכמים', other: '📁 אחר' };
+// ---------- עוזר חכם: העובד כותב בקשה חופשית, הגשר מציע שינוי, והשינוי נשמר רק אחרי "אישור" ----------
+function aiPad(t){ if(!t) return t; const [h, m] = String(t).split(':'); return String(h).padStart(2, '0') + ':' + String(m || '00').padStart(2, '0'); }
+function aiDateHe(d){ const [y, m, dd] = d.split('-'); return HE_WEEKDAYS_AI[new Date(d + 'T12:00:00').getDay()] + ' ' + Number(dd) + '/' + Number(m); }
+const HE_WEEKDAYS_AI = ['יום א׳','יום ב׳','יום ג׳','יום ד׳','יום ה׳','יום ו׳','שבת'];
+function aiDateRange(from, to){
+  const out = [], [y, m, d] = from.split('-').map(Number);
+  for(let dt = new Date(y, m - 1, d, 12); out.length < 62; dt.setDate(dt.getDate() + 1)){
+    const ds = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    if(ds > (to || from)) break; out.push(ds);
+  }
+  return out;
+}
+function aiDescribe(a, hours){
+  const i = a.input || {};
+  if(a.type === 'set_entry'){
+    const old = ((hours || {})[i.date.slice(0, 7)] || []).find(e => e && e.date === i.date);
+    const row = (lbl, o, n) => n == null ? '' : `<div>${lbl}: ${o ? `<s>${escapeHtml(o)}</s> ← ` : ''}<b>${escapeHtml(n)}</b></div>`;
+    const brOld = old && (old.breaks || []).length ? old.breaks.map(b => hhmm(b.start) + '–' + (hhmm(b.end) || '…')).join(', ') : '';
+    const brNew = Array.isArray(i.breaks) ? (i.breaks.length ? i.breaks.map(b => aiPad(b.start) + '–' + aiPad(b.end)).join(', ') : 'בלי הפסקות') : null;
+    return `<div class="ai-act-h">✏️ ${old ? 'עריכת' : 'הוספת'} ${aiDateHe(i.date)}</div>` + row('התחלה', old && hhmm(old.start), i.start && aiPad(i.start)) + row('סיום', old && (hhmm(old.end) || 'פתוח'), i.end && aiPad(i.end)) + row('הפסקות', brOld, brNew);
+  }
+  if(a.type === 'delete_entry') return `<div class="ai-act-h">🗑️ מחיקת הרישום של ${aiDateHe(i.date)}</div>`;
+  if(a.type === 'add_days_off') return `<div class="ai-act-h">${DAY_OFF_TYPES[i.type].icon} סימון ${DAY_OFF_TYPES[i.type].label}: ${aiDateHe(i.from)}${i.to && i.to !== i.from ? ' עד ' + aiDateHe(i.to) : ''}</div>`;
+  if(a.type === 'remove_days_off') return `<div class="ai-act-h">↩️ הסרת חופשה/מחלה: ${aiDateHe(i.from)}${i.to && i.to !== i.from ? ' עד ' + aiDateHe(i.to) : ''}</div>`;
+  return '';
+}
+async function aiApply(emp, actions){
+  const hourActs = actions.filter(a => a.type === 'set_entry' || a.type === 'delete_entry');
+  const offActs = actions.filter(a => a.type === 'add_days_off' || a.type === 'remove_days_off');
+  if(hourActs.length){
+    const fresh = await loadHours(emp.id);
+    if(!fresh) return 'לא הצלחנו לטעון את השעות. נסו שוב.';
+    for(const a of hourActs){
+      const i = a.input, m = i.date.slice(0, 7);
+      const list = fresh[m] = Array.isArray(fresh[m]) ? fresh[m] : [];
+      const idx = list.findIndex(e => e && e.date === i.date);
+      if(a.type === 'delete_entry'){ if(idx >= 0) list.splice(idx, 1); continue; }
+      const e = idx >= 0 ? { ...list[idx] } : { id: uid(), date: i.date, start: null, end: null, breaks: [] };
+      if(i.start) e.start = aiPad(i.start);
+      if(i.end) e.end = aiPad(i.end);
+      if(Array.isArray(i.breaks)) e.breaks = i.breaks.map(b => ({ id: uid(), start: aiPad(b.start), end: aiPad(b.end) }));
+      if(!e.start) return 'חסרה שעת התחלה ל-' + aiDateHe(i.date) + '.';
+      if(e.end && e.end <= e.start) return 'שעת הסיום ב-' + aiDateHe(i.date) + ' לפני שעת ההתחלה.';
+      if(idx >= 0) list[idx] = e; else list.push(e);
+      list.sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+    }
+    const ok = await saveHours(emp.id, fresh);
+    if(ok !== true) return typeof ok === 'string' ? ok : 'השמירה נכשלה.';
+    state._dashCache = null;
+  }
+  if(offActs.length){
+    const settings = await loadSettings(emp.id);
+    let list = getDaysOff(settings);
+    for(const a of offActs){
+      const dates = aiDateRange(a.input.from, a.input.to);
+      list = list.filter(d => !dates.includes(d.date));
+      if(a.type === 'add_days_off') list = list.concat(dates.map(date => ({ date, type: a.input.type })));
+    }
+    const updated = { ...settings, daysOff: list };
+    const ok = await saveSettings(emp.id, updated);
+    if(ok !== true) return 'השמירה נכשלה: ' + ok;
+    state._settingsCache = { empId: emp.id, settings: updated };
+  }
+  return true;
+}
+function openAiAssistant(emp){
+  if(document.getElementById('aiModal')) return;
+  const msgs = state._aiMsgs = state._aiMsgs && state._aiMsgs.empId === emp.id ? state._aiMsgs : Object.assign([], { empId: emp.id });
+  const ov = document.createElement('div');
+  ov.id = 'aiModal'; ov.className = 'ai-ov';
+  ov.innerHTML = `<div class="ai-box" role="dialog" aria-label="עוזר חכם">
+    <div class="ai-top"><b>🤖 עוזר חכם</b><button type="button" class="ai-x" aria-label="סגירה">✕</button></div>
+    <div class="ai-log" id="aiLog"></div>
+    <form class="ai-form" id="aiForm"><input id="aiInput" autocomplete="off" placeholder="למשל: אתמול התחלתי ב-8:15" maxlength="500"/><button type="submit" class="btn small">שליחה</button></form>
+  </div>`;
+  document.body.appendChild(ov);
+  const log = ov.querySelector('#aiLog'), input = ov.querySelector('#aiInput');
+  const close = () => ov.remove();
+  ov.querySelector('.ai-x').onclick = close;
+  ov.onclick = e => { if(e.target === ov) close(); };
+  const bubble = (role, html) => { const d = document.createElement('div'); d.className = 'ai-b ' + role; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  bubble('bot', 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
+  msgs.forEach(m => bubble(m.role === 'user' ? 'me' : 'bot', escapeHtml(m.text)));
+  setTimeout(() => input.focus(), 50);
+  ov.querySelector('#aiForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const text = input.value.trim(); if(!text) return;
+    input.value = ''; bubble('me', escapeHtml(text)); msgs.push({ role: 'user', text });
+    const wait = bubble('bot', '<span class="ai-dots">רגע…</span>');
+    const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12) });
+    wait.remove();
+    if(!res || res.error){
+      const err = { 'not-configured': 'העוזר החכם עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
+      msgs.pop(); bubble('bot err', err); return;
+    }
+    msgs.push({ role: 'assistant', text: res.reply });
+    const b = bubble('bot', escapeHtml(res.reply));
+    if(res.actions && res.actions.length){
+      const hours = await loadHours(emp.id);
+      const card = document.createElement('div'); card.className = 'ai-card';
+      card.innerHTML = res.actions.map(a => `<div class="ai-act">${aiDescribe(a, hours)}</div>`).join('') + '<div class="ai-btns"><button type="button" class="btn small ai-ok">✓ אישור</button><button type="button" class="btn ghost small ai-no">ביטול</button></div><div class="ai-err"></div>';
+      b.appendChild(card); log.scrollTop = log.scrollHeight;
+      card.querySelector('.ai-no').onclick = () => { card.querySelector('.ai-btns').innerHTML = '<span class="ai-done no">בוטל</span>'; msgs.push({ role: 'user', text: '(ביטלתי את השינוי)' }); };
+      card.querySelector('.ai-ok').onclick = async (e) => {
+        const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'רגע…';
+        const ok = await aiApply(emp, res.actions);
+        if(ok !== true){ btn.disabled = false; btn.textContent = '✓ אישור'; card.querySelector('.ai-err').textContent = ok; return; }
+        card.querySelector('.ai-btns').innerHTML = '<span class="ai-done">✓ עודכן</span>';
+        msgs.push({ role: 'user', text: '(אישרתי, השינוי נשמר)' });
+        if(state.currentEmployee && state.currentEmployee.id === emp.id && !document.getElementById('chatRoot')) renderEmployeeDashboard(emp, null, false).catch(() => {});
+      };
+    }
+  };
+}
 async function openEmpDocs(empId, empName, isMgr){
   const ov = document.createElement('div'); ov.className = 'wa-media';
   ov.innerHTML = `<div class="wa-room-head"><button type="button" class="wa-back" data-dx aria-label="חזרה">${WAI.back}</button><b style="flex:1;">📄 תיק עובד${isMgr ? ' · ' + escapeHtml(empName || '') : ''}</b></div><div class="wa-md-body" id="docsBody"><div class="empty-state">טוען...</div></div>`;
@@ -11654,6 +11792,7 @@ document.addEventListener('click', async e => {
   const pb = e.target.closest('[data-play]');
   if(pb){ e.preventDefault(); playTaskAudio(pb); }
   if(e.target.closest('#tasksBtn') && state.currentEmployee) renderEmployeeTasks(state.currentEmployee);
+  if(e.target.closest('#aiBtn') && state.currentEmployee) openAiAssistant(state.currentEmployee);
   if(e.target.closest('#chatBtn') && state.currentEmployee) renderChatHome('emp');
   if(e.target.closest('#hideMirrorBtn')){
     const emp = state.currentEmployee; if(!emp) return;
