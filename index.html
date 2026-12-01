@@ -1556,6 +1556,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 .ai-err{ color:#A23E30; font-size:13px; margin-top:4px; }
 .ai-typing{ display:inline-flex; gap:4px; padding:4px 2px; } .ai-typing i{ width:7px; height:7px; border-radius:50%; background:#8a9bab; animation:aiDot 1s infinite ease-in-out; } .ai-typing i:nth-child(2){ animation-delay:.15s; } .ai-typing i:nth-child(3){ animation-delay:.3s; }
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+#aiMic.rec{ background:#E53935 !important; animation:aiPulse 1s infinite; } @keyframes aiPulse{ 50%{ transform:scale(1.12); } }
 .ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
 .ai-form input{ flex:1; padding:10px 12px; border:1px solid #cbd8e3; border-radius:22px; font:inherit; font-size:15px; color:#12293F; background:#fff; }
@@ -3651,7 +3652,7 @@ function renderEmployeeGuide(emp){
       <b>טעות בשעות של יום קודם:</b> <b>רישומי החודש ← עריכה</b> ליד היום. חודש שהמנהל נעל – אי אפשר לשנות.`)}
     ${sec('🤖', 'העוזר שלי', `
       לוחצים <b>🤖 עוזר</b> למעלה, או על <b>"העוזר שלי"</b> ברשימת הצ׳אטים, וכותבים במילים פשוטות מה לתקן, למשל: <b>"ביום שלישי התחלתי ב-8:15"</b>, <b>"תוסיף הפסקה אתמול 12:00–12:30"</b>, <b>"חופשה מ-5 עד 7"</b>.<br>
-      העוזר מציג את השינוי (לפני ← אחרי), ו<b>רק אחרי לחיצה על "✓ אישור"</b> הוא נשמר. חודש נעול – אי אפשר לשנות.`)}
+      אפשר גם לדבר (🎤) או לצרף תמונה/קובץ (📎). העוזר מציג את השינוי (לפני ← אחרי), ו<b>רק אחרי לחיצה על "✓ אישור"</b> הוא נשמר. חודש נעול – אי אפשר לשנות.`)}
     ${sec('✔', 'משימות', `
       המשימות של היום קופצות בכניסה לאתר, ונמצאות גם בכפתור <b>✔ משימות</b>. מסמנים ✔ כשמסיימים.<br>
       אפשר <b>להגיב למנהל</b> על כל משימה – בטקסט, בקובץ או בהקלטה, והתגובות מופיעות כשיחה. משימה עם קובץ מצורף – לוחצים עליו לפתיחה, או <b>"↪ לצ׳אט"</b> כדי לשתף.<br>
@@ -11027,6 +11028,7 @@ function openAiAssistant(emp){
           <button type="button" class="wa-in-btn" id="aiAttach" title="צירוף תמונה או קובץ" aria-label="צירוף תמונה או קובץ">${WAI.attach}</button>
           <input type="file" id="aiFile" accept="image/*,application/pdf,.xlsx,.xls,.csv,.txt" hidden /></div>
         <button type="button" class="wa-btn send" id="chatSend" title="שליחה" style="display:flex;">${WAI.send}</button>
+        <button type="button" class="wa-btn mic" id="aiMic" title="דיבור" aria-label="דיבור" style="display:flex;">${WAI.mic}</button>
       </div>
     </div>`;
   const body = document.getElementById('chatBody'), input = document.getElementById('chatInput');
@@ -11043,9 +11045,26 @@ function openAiAssistant(emp){
   input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){ e.preventDefault(); send(); } });
   document.getElementById('chatSend').onclick = () => send();
   let busy = false;
+  // דיבור: הדפדפן הופך את הדיבור לטקסט (עברית), והעוזר עונה בכתב
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = document.getElementById('aiMic');
+  const syncBtns = () => { const has = !!input.value.trim() || !!file; document.getElementById('chatSend').style.display = has || !SR ? 'flex' : 'none'; mic.style.display = has || !SR ? 'none' : 'flex'; };
+  input.addEventListener('input', syncBtns); setTimeout(syncBtns, 0);
+  let rec = null;
+  mic.onclick = () => {
+    if(!SR){ showToast('הדפדפן הזה לא תומך בדיבור. נסו בכרום.'); return; }
+    if(rec){ rec.stop(); return; }
+    rec = new SR(); rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = false;
+    let finalText = '';
+    mic.classList.add('rec'); document.getElementById('aiSub').textContent = '🎤 מקשיב… דברו עכשיו';
+    rec.onresult = (e) => { let t = ''; for(const r of e.results){ t += r[0].transcript; if(r.isFinal) finalText = t; } input.value = t; fit(); };
+    rec.onerror = (e) => { if(e.error === 'not-allowed' || e.error === 'service-not-allowed') showToast('צריך לאשר גישה למיקרופון'); else if(e.error !== 'no-speech' && e.error !== 'aborted') showToast('הדיבור לא נקלט. נסו שוב.'); };
+    rec.onend = () => { rec = null; mic.classList.remove('rec'); const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'תיקון שעות וימי חופש'; syncBtns(); if((finalText || input.value).trim()) send(); };
+    try{ rec.start(); }catch(e){ rec = null; mic.classList.remove('rec'); }
+  };
   let file = null;
   const fileBar = document.getElementById('aiFileBar');
-  const showFile = () => { fileBar.hidden = !file; fileBar.innerHTML = file ? `📎 <span>${escapeHtml(file.name)}</span><button type="button" class="wa-back" id="aiFileX" aria-label="הסרת הקובץ">✕</button>` : ''; if(file) document.getElementById('aiFileX').onclick = () => { file = null; showFile(); }; };
+  const showFile = () => { fileBar.hidden = !file; fileBar.innerHTML = file ? `📎 <span>${escapeHtml(file.name)}</span><button type="button" class="wa-back" id="aiFileX" aria-label="הסרת הקובץ">✕</button>` : ''; if(file) document.getElementById('aiFileX').onclick = () => { file = null; showFile(); }; syncBtns(); };
   document.getElementById('aiAttach').onclick = () => document.getElementById('aiFile').click();
   document.getElementById('aiFile').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return; if(f.size > 10 * 1024 * 1024){ showToast('הקובץ גדול מדי (עד 10MB)'); return; } file = f; showFile(); input.focus(); };
   async function send(){
@@ -11061,7 +11080,7 @@ function openAiAssistant(emp){
       text = '📎 ' + file.name + '\n' + text;
       file = null; showFile();
     }
-    input.value = ''; fit();
+    input.value = ''; fit(); syncBtns();
     const at = new Date().toISOString();
     row(true, escapeHtml(text).replace(/\n/g, '<br>'), at); msgs.push({ role: 'user', text, at }); aiSaveHist(emp.id, msgs);
     const wait = document.createElement('div'); wait.className = 'wa-row in'; wait.innerHTML = '<div class="wa-bubble"><span class="wa-dots"><i></i><i></i><i></i></span></div>'; body.appendChild(wait); toBottom();
