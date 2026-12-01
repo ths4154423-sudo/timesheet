@@ -1486,6 +1486,7 @@ body.v2.v2light .pill{ background:#DDF7EC; color:#047857; }
 .a11y-skip{ position:absolute; top:-60px; right:12px; z-index:20000; background:#12293F; color:#fff; padding:10px 16px; border-radius:10px; font-weight:700; text-decoration:none; }
 .a11y-skip:focus{ top:12px; }
 :focus-visible{ outline:3px solid #2563EB !important; outline-offset:2px; }
+.wa-compose textarea:focus, .wa-compose textarea:focus-visible{ outline:none !important; box-shadow:none !important; }
 .a11y-btn{ position:fixed; right:14px; bottom:16px; z-index:900; width:46px; height:46px; border:none; border-radius:50%; background:#1D4ED8; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 14px rgba(29,78,216,.35); opacity:.85; transition:width .15s, opacity .15s; }
 .a11y-btn:hover, .a11y-btn:focus-visible{ opacity:1; transform:scale(1.06); }
 body:has(.wa-room) .a11y-btn, body:has(.wa-media) .a11y-btn, body:has(.st-view) .a11y-btn{ display:none; }
@@ -9546,7 +9547,9 @@ async function renderChatRoom(role, otherId){
   const paintTyping = () => {
     const el = document.getElementById('chatTyping'); if(!el) return;
     const on = typing && typing.who !== me && trueNow().getTime() - (typing.at || 0) < 7000;
+    const bd = document.getElementById('chatBody'), near = bd && bd.scrollHeight - bd.scrollTop - bd.clientHeight < 140;
     el.hidden = !on;
+    if(on && near) requestAnimationFrame(() => { bd.scrollTop = bd.scrollHeight; });
     const txt = on ? (isGroup ? (state._chatNames[typing.who] || '') + ' ' : '') + (typing.kind === 'recording' ? 'מקליט הודעה...' : 'מקליד...') : '';
     if(on) el.querySelector('.wa-typing-txt').textContent = txt;
     const sub = document.getElementById('chatSub'); if(sub) sub.textContent = on ? txt : (!isGroup && !selfChat && lastSeenOf()) ? presenceText(lastSeenOf(), presOff || !presence) : (custom ? members.map(x => x === me ? 'אתה' : (state._chatNames[x] || '')).filter(Boolean).join(', ') : isGroup ? members.length + ' משתתפים' : '');
