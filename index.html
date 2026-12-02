@@ -11030,7 +11030,7 @@ async function aiApply(emp, actions){
 }
 // "העוזר שלי" נפתח כשיחה רגילה בצ'אט (מסך מלא). ההיסטוריה נשמרת במכשיר בלבד.
 function aiHistKey(empId){ return 'aiChat:' + empId; }
-function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60) : []; }catch(e){ return []; } }
+function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60).map(m => m.id ? m : { ...m, id: uid() }) : []; }catch(e){ return []; } }
 function aiSaveHist(empId, list){ const keep = list.slice(-60), n = keep.length; const out = keep.map((m, i) => m.images && i < n - 6 ? { ...m, images: m.images.filter(x => !/^data:/.test(x.url)) } : m); try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out)); }catch(e){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out.map(m => ({ ...m, images: undefined })))); }catch(e2){} } }
 // קריאת קובץ לעוזר: תמונה מוקטנת ל-JPEG, PDF כמו שהוא, אקסל/CSV/טקסט – כטקסט
 function aiB64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
@@ -11088,9 +11088,16 @@ function openAiAssistant(emp){
   const body = document.getElementById('chatBody'), input = document.getElementById('chatInput');
   document.getElementById('chatRoomBack').onclick = () => renderChatHome('emp');
   const toBottom = () => { body.scrollTop = body.scrollHeight; };
-  const row = (mine, html, at) => { const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); toBottom(); return d.firstElementChild; };
+  const row = (mine, html, at, id) => { const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${id ? `<button type="button" class="wa-del" title="מחיקה" aria-label="מחיקת ההודעה">🗑</button>` : ''}${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); if(id){ d.dataset.aid = id; d.querySelector('.wa-del').onclick = (e) => { e.stopPropagation(); delMsg(id, d); }; } toBottom(); return d.firstElementChild; };
+  const delMsg = async (id, el) => {
+    if(!(await showConfirmModal('למחוק את ההודעה?'))) return;
+    const i = msgs.findIndex(m => m.id === id); if(i < 0) return;
+    // מוחקים גם את ההערה הנסתרת (אישרתי/ביטלתי) שצמודה לתשובה
+    const n = msgs[i + 1] && msgs[i + 1].hidden ? 2 : 1;
+    msgs.splice(i, n); aiSaveHist(emp.id, msgs); el.remove();
+  };
   const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
-  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
+  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at, m.id); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
   paint();
   document.getElementById('aiClear').onclick = () => { msgs.length = 0; aiSaveHist(emp.id, msgs); paint(); };
   bridge('ai-assist', { warm: true }).catch(() => {});
@@ -11136,7 +11143,7 @@ function openAiAssistant(emp){
     }
     input.value = ''; fit(); syncBtns();
     const at = new Date().toISOString();
-    row(true, escapeHtml(text).replace(/\n/g, '<br>'), at); msgs.push({ role: 'user', text, at }); aiSaveHist(emp.id, msgs);
+    const uidMsg = uid(); row(true, escapeHtml(text).replace(/\n/g, '<br>'), at, uidMsg); msgs.push({ id: uidMsg, role: 'user', text, at }); aiSaveHist(emp.id, msgs);
     const wait = document.createElement('div'); wait.className = 'wa-row in'; wait.innerHTML = '<div class="wa-bubble"><span class="wa-dots"><i></i><i></i><i></i></span></div>'; body.appendChild(wait); toBottom();
     document.getElementById('aiSub').textContent = 'מקליד…';
     const res = await bridge('ai-assist', { idToken: await empIdToken(), messages: msgs.slice(-12).map(m => ({ role: m.role, text: m.text })), file: filePayload || undefined });
@@ -11146,8 +11153,8 @@ function openAiAssistant(emp){
       const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.', disabled: 'העוזר הושבת על ידי המנהל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
-    const m = { role: 'assistant', text: res.reply || '', at: new Date().toISOString(), images: (res.images || []).filter(x => /^(https:|data:image\/(jpeg|png|webp|gif);base64,)/.test(x.url)).slice(0, 3) }; msgs.push(m); aiSaveHist(emp.id, msgs);
-    const b = row(false, aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at);
+    const m = { id: uid(), role: 'assistant', text: res.reply || '', at: new Date().toISOString(), images: (res.images || []).filter(x => /^(https:|data:image\/(jpeg|png|webp|gif);base64,)/.test(x.url)).slice(0, 3) }; msgs.push(m); aiSaveHist(emp.id, msgs);
+    const b = row(false, aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at, m.id);
     if(!res.actions || !res.actions.length) return;
     const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
     const card = document.createElement('div'); card.className = 'ai-card';
