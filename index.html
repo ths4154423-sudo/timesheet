@@ -11031,7 +11031,7 @@ async function aiApply(emp, actions){
 // "העוזר שלי" נפתח כשיחה רגילה בצ'אט (מסך מלא). ההיסטוריה נשמרת במכשיר בלבד.
 function aiHistKey(empId){ return 'aiChat:' + empId; }
 function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60) : []; }catch(e){ return []; } }
-function aiSaveHist(empId, list){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(list.slice(-60))); }catch(e){} }
+function aiSaveHist(empId, list){ const keep = list.slice(-60), n = keep.length; const out = keep.map((m, i) => m.images && i < n - 6 ? { ...m, images: m.images.filter(x => !/^data:/.test(x.url)) } : m); try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out)); }catch(e){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out.map(m => ({ ...m, images: undefined })))); }catch(e2){} } }
 // קריאת קובץ לעוזר: תמונה מוקטנת ל-JPEG, PDF כמו שהוא, אקסל/CSV/טקסט – כטקסט
 function aiB64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
 async function aiReadFile(f){
@@ -11145,7 +11145,7 @@ function openAiAssistant(emp){
       const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.', disabled: 'העוזר הושבת על ידי המנהל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
-    const m = { role: 'assistant', text: res.reply || '', at: new Date().toISOString(), images: (res.images || []).filter(x => /^https:/.test(x.url)).slice(0, 3) }; msgs.push(m); aiSaveHist(emp.id, msgs);
+    const m = { role: 'assistant', text: res.reply || '', at: new Date().toISOString(), images: (res.images || []).filter(x => /^(https:|data:image\/(jpeg|png|webp|gif);base64,)/.test(x.url)).slice(0, 3) }; msgs.push(m); aiSaveHist(emp.id, msgs);
     const b = row(false, aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at);
     if(!res.actions || !res.actions.length) return;
     const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
