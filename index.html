@@ -1560,6 +1560,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
 #aiMic.rec{ background:#E53935 !important; animation:aiPulse 1s infinite; } @keyframes aiPulse{ 50%{ transform:scale(1.12); } }
 .ai-emp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #e3ebf2; } .ai-emp-row b{ min-width:120px; } .ai-emp-row select{ width:auto !important; flex:1 1 200px; } .ai-emp-row textarea{ flex:1 1 100%; width:100%; }
+.ai-img{ display:block; margin:2px 0 6px; text-decoration:none; color:inherit; } .ai-img img{ display:block; max-width:100%; max-height:260px; border-radius:8px; } .ai-img span{ display:block; font-size:12.5px; color:#5B7186; margin-top:3px; }
 .ai-opt{ justify-content:flex-start; cursor:pointer; } .ai-opt input{ width:auto !important; flex:0 0 auto; margin:0; min-height:0; }
 .ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
@@ -6259,6 +6260,7 @@ async function renderAdminSettings(){
         <h3>ניהול העוזר החכם שלי</h3>
         <p class="hint" style="font-size:13px; margin-top:-6px;">העוזר שבצ׳אט של העובדים ("העוזר שלי"): מתקן שעות וימי חופש (רק אחרי אישור של העובד), עונה על שאלות על האתר, ולפי ההגדרה כאן – גם על נושאים כלליים ועם חיפוש באינטרנט. שאלות אמונה ודת – תמיד מופנות לרב.</p>
         <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:12px 0; font-weight:700;"><input type="checkbox" id="aiOn" ${aiCfg.enabled ? 'checked' : ''}/> העוזר פעיל</label>
+        <div class="field"><label>רמת החוכמה של העוזר</label><select id="aiModel">${[['haiku', 'בסיסי – הכי זול (שבריר אגורה לשאלה)'], ['sonnet', 'חכם – מומלץ (כ-1–3 אגורות לשאלה)'], ['opus', 'הכי חכם – יקר (כ-3–8 אגורות לשאלה)']].map(([v, l]) => `<option value="${v}"${aiCfg.model === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>ברירת מחדל לכל העובדים</label><select id="aiMode">${modeOpts(aiCfg.mode, false)}</select>
           <textarea id="aiCustom" rows="2" placeholder="על מה מותר לעוזר לענות? למשל: רק חשבון וניסוח מכתבים" style="margin-top:6px; width:100%; ${aiCfg.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(aiCfg.custom || '')}</textarea></div>
         <div class="field"><label>הגדרה לכל עובד</label>
@@ -6517,7 +6519,7 @@ async function renderAdminSettings(){
     const perEmp = {};
     content.querySelectorAll('[data-ai-emp]').forEach(sel => { if(!sel.value) return; perEmp[sel.dataset.aiEmp] = { mode: sel.value, custom: sel.value === 'custom' ? content.querySelector(`[data-ai-emp-custom="${sel.dataset.aiEmp}"]`).value.trim().slice(0, 500) : '' }; });
     const mode = document.getElementById('aiMode').value;
-    const ai = { enabled: document.getElementById('aiOn').checked, mode, custom: mode === 'custom' ? document.getElementById('aiCustom').value.trim().slice(0, 500) : '', perEmp, blocked: Object.keys(perEmp).filter(k => perEmp[k].mode === 'off') };
+    const ai = { enabled: document.getElementById('aiOn').checked, model: document.getElementById('aiModel').value, mode, custom: mode === 'custom' ? document.getElementById('aiCustom').value.trim().slice(0, 500) : '', perEmp, blocked: Object.keys(perEmp).filter(k => perEmp[k].mode === 'off') };
     const ok = await saveAppSettings({ ...cur, ai });
     if(ok !== true){ aiSave.disabled = false; aiSave.textContent = 'שמירה'; document.getElementById('aiCfgErr').textContent = 'השמירה נכשלה: ' + ok; return; }
     aiSave.textContent = '✓ נשמר'; aiSave.style.background = '#3D9A6C';
@@ -11052,10 +11054,11 @@ async function aiReadFile(f){
   if(/\.(csv|txt)$/.test(low) || /^text\//.test(f.type)) return { name, text: await f.text() };
   throw new Error('type');
 }
+function aiImagesHtml(list){ return (list || []).map(x => `<a class="ai-img" href="${escapeHtml(x.page || x.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.ai-img').remove()"/>${x.caption ? `<span>${escapeHtml(x.caption)}</span>` : ''}</a>`).join(''); }
 function aiConfigOf(app){
   const a = (app && app.ai) || {}, perEmp = { ...(a.perEmp || {}) };
   (Array.isArray(a.blocked) ? a.blocked : []).forEach(id => { if(!perEmp[id]) perEmp[id] = { mode: 'off' }; });
-  return { enabled: a.enabled !== false, mode: ['site', 'all', 'web', 'custom'].includes(a.mode) ? a.mode : 'all', custom: a.custom || '', perEmp };
+  return { enabled: a.enabled !== false, model: ['haiku', 'sonnet', 'opus'].includes(a.model) ? a.model : 'haiku', mode: ['site', 'all', 'web', 'custom'].includes(a.mode) ? a.mode : 'all', custom: a.custom || '', perEmp };
 }
 async function aiAllowedFor(empId){ const c = aiConfigOf(await loadAppSettings()); return c.enabled && (c.perEmp[empId] || {}).mode !== 'off'; }
 function openAiAssistant(emp){
@@ -11085,7 +11088,7 @@ function openAiAssistant(emp){
   const toBottom = () => { body.scrollTop = body.scrollHeight; };
   const row = (mine, html, at) => { const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); toBottom(); return d.firstElementChild; };
   const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
-  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', escapeHtml(m.text).replace(/\n/g, '<br>'), m.at); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
+  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
   paint();
   document.getElementById('aiClear').onclick = () => { msgs.length = 0; aiSaveHist(emp.id, msgs); paint(); };
   bridge('ai-assist', { warm: true }).catch(() => {});
@@ -11141,8 +11144,8 @@ function openAiAssistant(emp){
       const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.', disabled: 'העוזר הושבת על ידי המנהל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
-    const m = { role: 'assistant', text: res.reply, at: new Date().toISOString() }; msgs.push(m); aiSaveHist(emp.id, msgs);
-    const b = row(false, escapeHtml(res.reply).replace(/\n/g, '<br>'), m.at);
+    const m = { role: 'assistant', text: res.reply || '', at: new Date().toISOString(), images: (res.images || []).filter(x => /^https:/.test(x.url)).slice(0, 3) }; msgs.push(m); aiSaveHist(emp.id, msgs);
+    const b = row(false, aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at);
     if(!res.actions || !res.actions.length) return;
     const hours = res.hours && res.actions.every(a => !a.input.date || res.hours[a.input.date.slice(0, 7)]) ? res.hours : await loadHours(emp.id);
     const card = document.createElement('div'); card.className = 'ai-card';
