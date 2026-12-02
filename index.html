@@ -1558,6 +1558,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 .ai-typing{ display:inline-flex; gap:4px; padding:4px 2px; } .ai-typing i{ width:7px; height:7px; border-radius:50%; background:#8a9bab; animation:aiDot 1s infinite ease-in-out; } .ai-typing i:nth-child(2){ animation-delay:.15s; } .ai-typing i:nth-child(3){ animation-delay:.3s; }
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
 #aiMic.rec{ background:#E53935 !important; animation:aiPulse 1s infinite; } @keyframes aiPulse{ 50%{ transform:scale(1.12); } }
+.ai-opt{ justify-content:flex-start; cursor:pointer; } .ai-opt input{ width:auto !important; flex:0 0 auto; margin:0; min-height:0; }
 .ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
 .ai-form input{ flex:1; padding:10px 12px; border:1px solid #cbd8e3; border-radius:22px; font:inherit; font-size:15px; color:#12293F; background:#fff; }
@@ -6202,6 +6203,7 @@ const ADMIN_SETTINGS_TABS = [
   { key: 'whatsapp', label: 'וואטסאפ לדוחות' },
   { key: 'autosend', label: 'שליחה אוטומטית' },
   { key: 'announcement', label: 'הודעה לעובדים' },
+  { key: 'ai', label: '🤖 העוזר החכם' },
   { key: 'admins', label: 'מנהלים' },
   { key: 'security', label: 'אבטחה' },
   { key: 'info', label: 'ℹ️ מידע' }
@@ -6245,7 +6247,25 @@ async function renderAdminSettings(){
   const draft = state._emailjsDraft;
 
   const admins = activeTab === 'admins' ? await loadAdmins() : null;
+  const aiCfg = activeTab === 'ai' ? aiConfigOf(await loadAppSettings()) : null;
   const sectionsHtml = {
+    ai: () => `
+      <div class="card">
+        <h3>🤖 העוזר החכם ("העוזר שלי")</h3>
+        <p class="hint" style="font-size:13px; margin-top:-6px;">העוזר שבצ׳אט של העובדים: מתקן שעות וימי חופש (רק אחרי אישור של העובד), עונה על שאלות על האתר, ולפי הבחירה כאן – גם על נושאים כלליים. שאלות אמונה ודת – תמיד מופנות לרב.</p>
+        <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:12px 0; font-weight:700;"><input type="checkbox" id="aiOn" ${aiCfg.enabled ? 'checked' : ''}/> העוזר פעיל</label>
+        <div class="field"><label>על מה העוזר עונה</label>
+          <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:6px 0;"><input type="radio" name="aiMode" value="site" ${aiCfg.mode === 'site' ? 'checked' : ''}/> רק ענייני האתר (שעות, חופשות, שאלות על האתר)</label>
+          <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:6px 0;"><input type="radio" name="aiMode" value="all" ${aiCfg.mode !== 'site' ? 'checked' : ''}/> כל נושא (חוץ מאמונה ודת)</label>
+        </div>
+        <div class="field"><label>חסימה לעובדים מסוימים</label>
+          <div class="hint" style="font-size:12.5px; margin-bottom:6px;">עובד מסומן לא יראה את העוזר בכלל.</div>
+          ${(state.employees || []).filter(e => !e.frozen && !e.chatOnly).map(e => `<label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:4px 0;"><input type="checkbox" data-ai-block="${e.id}" ${aiCfg.blocked.includes(e.id) ? 'checked' : ''}/> ${escapeHtml(e.name || '')}</label>`).join('') || '<div class="hint">אין עובדים</div>'}
+        </div>
+        <div class="error-msg" id="aiCfgErr"></div>
+        <div class="actions" style="justify-content:flex-start;"><button type="button" class="btn brass" id="aiCfgSave">שמירה</button></div>
+      </div>
+    `,
     admins: () => adminsHtml(admins),
     password: () => `
       <div class="card">
@@ -6483,6 +6503,16 @@ async function renderAdminSettings(){
   `;
   if(activeTab === 'info') makeInfoAccordion(content);
   if(admins) bindAdmins(admins);
+  const aiSave = document.getElementById('aiCfgSave');
+  if(aiSave) aiSave.onclick = async () => {
+    aiSave.disabled = true; aiSave.textContent = 'רגע…';
+    const cur = await loadAppSettings();
+    const ai = { enabled: document.getElementById('aiOn').checked, mode: (content.querySelector('input[name=aiMode]:checked') || {}).value === 'site' ? 'site' : 'all', blocked: [...content.querySelectorAll('[data-ai-block]:checked')].map(x => x.dataset.aiBlock) };
+    const ok = await saveAppSettings({ ...cur, ai });
+    if(ok !== true){ aiSave.disabled = false; aiSave.textContent = 'שמירה'; document.getElementById('aiCfgErr').textContent = 'השמירה נכשלה: ' + ok; return; }
+    aiSave.textContent = '✓ נשמר'; aiSave.style.background = '#3D9A6C';
+    setTimeout(() => { aiSave.disabled = false; aiSave.textContent = 'שמירה'; aiSave.style.background = ''; }, 2000);
+  };
   // שומרים על מיקום שורת הלשוניות: הלשונית שנבחרה נשארת גלויה ולא קופצים לתחילת השורה
   const tabsRow = content.querySelector('.tabs'), activeTabEl = tabsRow && tabsRow.querySelector('.tab.active');
   if(tabsRow && activeTabEl){
@@ -6689,6 +6719,7 @@ async function renderEmployeeDashboard(emp, editingId, useCache){
   applyEmployeeTheme(empSettings);
   setHeader('שלום, ' + emp.name, (empSettings.hideMirror ? '' : '<span class="mirror-grp" style="display:inline-flex; gap:2px;"><button class="btn ghost small" id="mirrorBtn" title="מראה">🪞 מראה</button><button class="btn ghost small" id="hideMirrorBtn" title="הסתרת המראה" style="padding-inline:8px;">✕</button></span> ') + '<button class="btn ghost small" id="chatBtn">💬 צ׳אט<span id="chatBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="tasksBtn">✔ משימות<span id="tasksBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="aiBtn" title="עוזר חכם">🤖 עוזר</button> <button class="btn ghost small" id="settingsBtn">⚙️ הגדרות</button> <button class="logout-link" id="logoutBtn" title="התנתקות"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><polyline points="8 7 3 12 8 17"/><line x1="3" y1="12" x2="15" y2="12"/></svg>התנתקות</button>');
   setTimeout(() => maybeBirthdayGreeting(emp), 600);
+  aiAllowedFor(emp.id).then(ok => { const x = document.getElementById('aiBtn'); if(x && !ok) x.remove(); }).catch(() => {});
   setTimeout(() => maybeV2Promo(emp, empSettings), 2200);
   // השעון העגול מתחיל רק אחרי שהמסך נבנה (הנתונים נטענים קודם)
   if(empSettings.uiV2){ let tries = 0; const waitHero = () => { if(document.getElementById('v2hero') && !document.getElementById('v2hero').dataset.live){ try{ const hd = hoursData; if(hd){ document.getElementById('v2hero').dataset.live = '1'; return startV2Hero(emp, empSettings, hd); } }catch(e){} } if(++tries < 100) setTimeout(waitHero, 150); }; setTimeout(waitHero, 0); }
@@ -9223,6 +9254,7 @@ async function renderChatHome(role){
   target.querySelectorAll('[data-chat-open]').forEach(b => b.onclick = () => { if(b._lp){ b._lp = false; return; } renderChatRoom(role, b.dataset.chatOpen); });
   const aiRow = document.getElementById('chatAiRow');
   if(aiRow) aiRow.onclick = () => openAiAssistant(state.currentEmployee);
+  if(aiRow) aiAllowedFor(state.currentEmployee.id).then(ok => { if(!ok) aiRow.remove(); }).catch(() => {});
   // ארכיון: לחיצה ארוכה (טלפון) או קליק ימני (מחשב) על שיחה ברשימה
   const archT = document.getElementById('chatArchToggle');
   if(archT) archT.onclick = () => { const on = !document.getElementById('chatListCard').classList.toggle('show-arch'); archT.querySelector('b').textContent = on ? 'בארכיון' : 'הסתרת הארכיון'; };
@@ -11010,6 +11042,8 @@ async function aiReadFile(f){
   if(/\.(csv|txt)$/.test(low) || /^text\//.test(f.type)) return { name, text: await f.text() };
   throw new Error('type');
 }
+function aiConfigOf(app){ const a = (app && app.ai) || {}; return { enabled: a.enabled !== false, mode: a.mode === 'site' ? 'site' : 'all', blocked: Array.isArray(a.blocked) ? a.blocked : [] }; }
+async function aiAllowedFor(empId){ const c = aiConfigOf(await loadAppSettings()); return c.enabled && !c.blocked.includes(empId); }
 function openAiAssistant(emp){
   if(!emp) return;
   stopChatHomeWatch();
@@ -11090,7 +11124,7 @@ function openAiAssistant(emp){
     wait.remove(); busy = false;
     const sub = document.getElementById('aiSub'); if(sub) sub.textContent = 'שעות, שאלות על האתר וכל נושא';
     if(!res || res.error){
-      const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
+      const err = { 'not-configured': 'העוזר עדיין לא הופעל. המנהל צריך להשלים את ההגדרה.', rate: 'הגעתם למספר הבקשות המרבי לשעה. נסו שוב מאוחר יותר.', network: 'אין חיבור לשרת כרגע. נסו שוב בעוד דקה.', auth: 'יש להתחבר מחדש לאתר.', busy: 'העוזר עמוס כרגע. נסו שוב בעוד רגע.', 'bad-file': 'לא הצלחנו לקרוא את הקובץ הזה. נסו תמונה, PDF או אקסל.', disabled: 'העוזר הושבת על ידי המנהל.' }[res && res.error] || 'משהו השתבש. נסו שוב.';
       msgs.pop(); aiSaveHist(emp.id, msgs); row(false, '<span style="color:#A23E30">' + err + '</span>'); return;
     }
     const m = { role: 'assistant', text: res.reply, at: new Date().toISOString() }; msgs.push(m); aiSaveHist(emp.id, msgs);
