@@ -1558,6 +1558,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 .ai-typing{ display:inline-flex; gap:4px; padding:4px 2px; } .ai-typing i{ width:7px; height:7px; border-radius:50%; background:#8a9bab; animation:aiDot 1s infinite ease-in-out; } .ai-typing i:nth-child(2){ animation-delay:.15s; } .ai-typing i:nth-child(3){ animation-delay:.3s; }
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
 #aiMic.rec{ background:#E53935 !important; animation:aiPulse 1s infinite; } @keyframes aiPulse{ 50%{ transform:scale(1.12); } }
+.ai-emp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #e3ebf2; } .ai-emp-row b{ min-width:120px; } .ai-emp-row select{ width:auto !important; flex:1 1 200px; } .ai-emp-row textarea{ flex:1 1 100%; width:100%; }
 .ai-opt{ justify-content:flex-start; cursor:pointer; } .ai-opt input{ width:auto !important; flex:0 0 auto; margin:0; min-height:0; }
 .ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
@@ -6203,7 +6204,7 @@ const ADMIN_SETTINGS_TABS = [
   { key: 'whatsapp', label: 'וואטסאפ לדוחות' },
   { key: 'autosend', label: 'שליחה אוטומטית' },
   { key: 'announcement', label: 'הודעה לעובדים' },
-  { key: 'ai', label: '🤖 העוזר החכם' },
+  { key: 'ai', label: 'ניהול העוזר החכם שלי' },
   { key: 'admins', label: 'מנהלים' },
   { key: 'security', label: 'אבטחה' },
   { key: 'info', label: 'ℹ️ מידע' }
@@ -6249,23 +6250,25 @@ async function renderAdminSettings(){
   const admins = activeTab === 'admins' ? await loadAdmins() : null;
   const aiCfg = activeTab === 'ai' ? aiConfigOf(await loadAppSettings()) : null;
   const sectionsHtml = {
-    ai: () => `
+    ai: () => {
+      const modeOpts = (sel, withDefault) => (withDefault ? [['', 'כמו ברירת המחדל'], ['off', 'חסום (לא רואה את העוזר)']] : []).concat([['site', 'רק ענייני האתר'], ['all', 'כל נושא (בלי אינטרנט)'], ['web', 'כל נושא + חיפוש באינטרנט'], ['custom', 'מותאם אישית…']]).map(([v, l]) => `<option value="${v}"${sel === v ? ' selected' : ''}>${l}</option>`).join('');
+      const emps = (state.employees || []).filter(e => !e.frozen && !e.chatOnly);
+      return `
       <div class="card">
-        <h3>🤖 העוזר החכם ("העוזר שלי")</h3>
-        <p class="hint" style="font-size:13px; margin-top:-6px;">העוזר שבצ׳אט של העובדים: מתקן שעות וימי חופש (רק אחרי אישור של העובד), עונה על שאלות על האתר, ולפי הבחירה כאן – גם על נושאים כלליים. שאלות אמונה ודת – תמיד מופנות לרב.</p>
+        <h3>ניהול העוזר החכם שלי</h3>
+        <p class="hint" style="font-size:13px; margin-top:-6px;">העוזר שבצ׳אט של העובדים ("העוזר שלי"): מתקן שעות וימי חופש (רק אחרי אישור של העובד), עונה על שאלות על האתר, ולפי ההגדרה כאן – גם על נושאים כלליים ועם חיפוש באינטרנט. שאלות אמונה ודת – תמיד מופנות לרב.</p>
         <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:12px 0; font-weight:700;"><input type="checkbox" id="aiOn" ${aiCfg.enabled ? 'checked' : ''}/> העוזר פעיל</label>
-        <div class="field"><label>על מה העוזר עונה</label>
-          <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:6px 0;"><input type="radio" name="aiMode" value="site" ${aiCfg.mode === 'site' ? 'checked' : ''}/> רק ענייני האתר (שעות, חופשות, שאלות על האתר)</label>
-          <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:6px 0;"><input type="radio" name="aiMode" value="all" ${aiCfg.mode !== 'site' ? 'checked' : ''}/> כל נושא (חוץ מאמונה ודת)</label>
+        <div class="field"><label>ברירת מחדל לכל העובדים</label><select id="aiMode">${modeOpts(aiCfg.mode, false)}</select>
+          <textarea id="aiCustom" rows="2" placeholder="על מה מותר לעוזר לענות? למשל: רק חשבון וניסוח מכתבים" style="margin-top:6px; width:100%; ${aiCfg.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(aiCfg.custom || '')}</textarea></div>
+        <div class="field"><label>הגדרה לכל עובד</label>
+          <div class="hint" style="font-size:12.5px; margin-bottom:6px;">אפשר לפתוח לגמרי לעובד אחד, ולהגביל או לחסום עובד אחר.</div>
+          ${emps.map(e => { const v = aiCfg.perEmp[e.id] || {}; return `<div class="ai-emp-row"><b>${escapeHtml(e.name || '')}</b><select data-ai-emp="${e.id}">${modeOpts(v.mode || '', true)}</select><textarea data-ai-emp-custom="${e.id}" rows="2" placeholder="על מה מותר לעוזר לענות לעובד הזה?" style="${v.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(v.custom || '')}</textarea></div>`; }).join('') || '<div class="hint">אין עובדים</div>'}
         </div>
-        <div class="field"><label>חסימה לעובדים מסוימים</label>
-          <div class="hint" style="font-size:12.5px; margin-bottom:6px;">עובד מסומן לא יראה את העוזר בכלל.</div>
-          ${(state.employees || []).filter(e => !e.frozen && !e.chatOnly).map(e => `<label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:4px 0;"><input type="checkbox" data-ai-block="${e.id}" ${aiCfg.blocked.includes(e.id) ? 'checked' : ''}/> ${escapeHtml(e.name || '')}</label>`).join('') || '<div class="hint">אין עובדים</div>'}
-        </div>
+        <p class="hint" style="font-size:12.5px;">חיפוש באינטרנט עולה כ-4 אגורות לחיפוש, ודורש שחיפוש באינטרנט (Web search) יהיה מופעל במסוף של Anthropic.</p>
         <div class="error-msg" id="aiCfgErr"></div>
         <div class="actions" style="justify-content:flex-start;"><button type="button" class="btn brass" id="aiCfgSave">שמירה</button></div>
-      </div>
-    `,
+      </div>`;
+    },
     admins: () => adminsHtml(admins),
     password: () => `
       <div class="card">
@@ -6504,10 +6507,16 @@ async function renderAdminSettings(){
   if(activeTab === 'info') makeInfoAccordion(content);
   if(admins) bindAdmins(admins);
   const aiSave = document.getElementById('aiCfgSave');
+  const aiModeSel = document.getElementById('aiMode');
+  if(aiModeSel) aiModeSel.onchange = () => { document.getElementById('aiCustom').style.display = aiModeSel.value === 'custom' ? '' : 'none'; };
+  content.querySelectorAll('[data-ai-emp]').forEach(sel => sel.onchange = () => { content.querySelector(`[data-ai-emp-custom="${sel.dataset.aiEmp}"]`).style.display = sel.value === 'custom' ? '' : 'none'; });
   if(aiSave) aiSave.onclick = async () => {
     aiSave.disabled = true; aiSave.textContent = 'רגע…';
     const cur = await loadAppSettings();
-    const ai = { enabled: document.getElementById('aiOn').checked, mode: (content.querySelector('input[name=aiMode]:checked') || {}).value === 'site' ? 'site' : 'all', blocked: [...content.querySelectorAll('[data-ai-block]:checked')].map(x => x.dataset.aiBlock) };
+    const perEmp = {};
+    content.querySelectorAll('[data-ai-emp]').forEach(sel => { if(!sel.value) return; perEmp[sel.dataset.aiEmp] = { mode: sel.value, custom: sel.value === 'custom' ? content.querySelector(`[data-ai-emp-custom="${sel.dataset.aiEmp}"]`).value.trim().slice(0, 500) : '' }; });
+    const mode = document.getElementById('aiMode').value;
+    const ai = { enabled: document.getElementById('aiOn').checked, mode, custom: mode === 'custom' ? document.getElementById('aiCustom').value.trim().slice(0, 500) : '', perEmp, blocked: Object.keys(perEmp).filter(k => perEmp[k].mode === 'off') };
     const ok = await saveAppSettings({ ...cur, ai });
     if(ok !== true){ aiSave.disabled = false; aiSave.textContent = 'שמירה'; document.getElementById('aiCfgErr').textContent = 'השמירה נכשלה: ' + ok; return; }
     aiSave.textContent = '✓ נשמר'; aiSave.style.background = '#3D9A6C';
@@ -11042,8 +11051,12 @@ async function aiReadFile(f){
   if(/\.(csv|txt)$/.test(low) || /^text\//.test(f.type)) return { name, text: await f.text() };
   throw new Error('type');
 }
-function aiConfigOf(app){ const a = (app && app.ai) || {}; return { enabled: a.enabled !== false, mode: a.mode === 'site' ? 'site' : 'all', blocked: Array.isArray(a.blocked) ? a.blocked : [] }; }
-async function aiAllowedFor(empId){ const c = aiConfigOf(await loadAppSettings()); return c.enabled && !c.blocked.includes(empId); }
+function aiConfigOf(app){
+  const a = (app && app.ai) || {}, perEmp = { ...(a.perEmp || {}) };
+  (Array.isArray(a.blocked) ? a.blocked : []).forEach(id => { if(!perEmp[id]) perEmp[id] = { mode: 'off' }; });
+  return { enabled: a.enabled !== false, mode: ['site', 'all', 'web', 'custom'].includes(a.mode) ? a.mode : 'all', custom: a.custom || '', perEmp };
+}
+async function aiAllowedFor(empId){ const c = aiConfigOf(await loadAppSettings()); return c.enabled && (c.perEmp[empId] || {}).mode !== 'off'; }
 function openAiAssistant(emp){
   if(!emp) return;
   stopChatHomeWatch();
