@@ -1560,7 +1560,7 @@ html.a11y-still .nt-track{ animation:none !important; padding-inline-start:10px;
 @keyframes aiDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
 #aiMic.rec{ background:#E53935 !important; animation:aiPulse 1s infinite; } @keyframes aiPulse{ 50%{ transform:scale(1.12); } }
 .ai-emp-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #e3ebf2; } .ai-emp-row b{ min-width:120px; } .ai-emp-row select{ width:auto !important; flex:1 1 200px; } .ai-emp-row textarea{ flex:1 1 100%; width:100%; }
-.ai-img{ display:block; margin:2px 0 6px; text-decoration:none; color:inherit; } .ai-img img{ display:block; max-width:100%; max-height:260px; border-radius:8px; } .ai-img span{ display:block; font-size:12.5px; color:#5B7186; margin-top:3px; }
+.ai-img{ display:block; margin:2px 0 6px; } .ai-img img{ display:block; max-width:100%; max-height:260px; border-radius:8px; cursor:zoom-in; } .ai-zoom{ position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; cursor:zoom-out; } .ai-zoom img{ max-width:96vw; max-height:92vh; border-radius:6px; } .ai-img span{ display:block; font-size:12.5px; color:#5B7186; margin-top:3px; }
 .ai-opt{ justify-content:flex-start; cursor:pointer; } .ai-opt input{ width:auto !important; flex:0 0 auto; margin:0; min-height:0; }
 .ai-filebar{ display:flex; align-items:center; gap:6px; padding:6px 12px; background:#F0F2F5; font-size:13.5px; color:#12293F; } .ai-filebar span{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ai-filebar .wa-back{ color:#54656F; }
 .ai-form{ display:flex; gap:8px; padding:10px; border-top:1px solid #e3ebf2; }
@@ -11055,7 +11055,8 @@ async function aiReadFile(f){
   if(/\.(csv|txt)$/.test(low) || /^text\//.test(f.type)) return { name, text: await f.text() };
   throw new Error('type');
 }
-function aiImagesHtml(list){ return (list || []).map(x => `<a class="ai-img" href="${escapeHtml(x.page || x.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.ai-img').remove()"/>${x.caption ? `<span>${escapeHtml(x.caption)}</span>` : ''}</a>`).join(''); }
+function aiImagesHtml(list){ return (list || []).map(x => `<div class="ai-img"><img src="${escapeHtml(x.url)}" alt="${escapeHtml(x.caption || '')}" loading="lazy" referrerpolicy="no-referrer" onclick="aiZoom(this.src)" onerror="this.closest('.ai-img').remove()"/>${x.caption ? `<span>${escapeHtml(x.caption)}</span>` : ''}</div>`).join(''); }
+window.aiZoom = function(src){ const ov = document.createElement('div'); ov.className = 'ai-zoom'; ov.innerHTML = '<img alt=""/>'; ov.firstChild.src = src; ov.onclick = () => ov.remove(); document.body.appendChild(ov); };
 function aiConfigOf(app){
   const a = (app && app.ai) || {}, perEmp = { ...(a.perEmp || {}) };
   (Array.isArray(a.blocked) ? a.blocked : []).forEach(id => { if(!perEmp[id]) perEmp[id] = { mode: 'off' }; });
