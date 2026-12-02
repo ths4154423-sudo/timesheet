@@ -6254,18 +6254,19 @@ async function renderAdminSettings(){
   const sectionsHtml = {
     ai: () => {
       const modeOpts = (sel, withDefault) => (withDefault ? [['', 'כמו ברירת המחדל'], ['off', 'חסום (לא רואה את העוזר)']] : []).concat([['site', 'רק ענייני האתר'], ['all', 'כל נושא (בלי אינטרנט)'], ['web', 'כל נושא + חיפוש באינטרנט'], ['custom', 'מותאם אישית…']]).map(([v, l]) => `<option value="${v}"${sel === v ? ' selected' : ''}>${l}</option>`).join('');
+      const modelOpts = (sel, withDefault) => (withDefault ? [['', 'חוכמה: כמו ברירת המחדל']] : []).concat([['haiku', (withDefault ? 'חוכמה: ' : '') + 'בסיסי – הכי זול (שבריר אגורה לשאלה)'], ['sonnet', (withDefault ? 'חוכמה: ' : '') + 'חכם – מומלץ (כ-1–3 אגורות לשאלה)'], ['opus', (withDefault ? 'חוכמה: ' : '') + 'הכי חכם – יקר (כ-3–8 אגורות לשאלה)']]).map(([v, l]) => `<option value="${v}"${sel === v ? ' selected' : ''}>${l}</option>`).join('');
       const emps = (state.employees || []).filter(e => !e.frozen && !e.chatOnly);
       return `
       <div class="card">
         <h3>ניהול העוזר החכם שלי</h3>
         <p class="hint" style="font-size:13px; margin-top:-6px;">העוזר שבצ׳אט של העובדים ("העוזר שלי"): מתקן שעות וימי חופש (רק אחרי אישור של העובד), עונה על שאלות על האתר, ולפי ההגדרה כאן – גם על נושאים כלליים ועם חיפוש באינטרנט. שאלות אמונה ודת – תמיד מופנות לרב.</p>
         <label class="ai-opt" style="display:flex; align-items:center; gap:8px; margin:12px 0; font-weight:700;"><input type="checkbox" id="aiOn" ${aiCfg.enabled ? 'checked' : ''}/> העוזר פעיל</label>
-        <div class="field"><label>רמת החוכמה של העוזר</label><select id="aiModel">${[['haiku', 'בסיסי – הכי זול (שבריר אגורה לשאלה)'], ['sonnet', 'חכם – מומלץ (כ-1–3 אגורות לשאלה)'], ['opus', 'הכי חכם – יקר (כ-3–8 אגורות לשאלה)']].map(([v, l]) => `<option value="${v}"${aiCfg.model === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>רמת החוכמה של העוזר (ברירת מחדל)</label><select id="aiModel">${modelOpts(aiCfg.model, false)}</select></div>
         <div class="field"><label>ברירת מחדל לכל העובדים</label><select id="aiMode">${modeOpts(aiCfg.mode, false)}</select>
           <textarea id="aiCustom" rows="2" placeholder="על מה מותר לעוזר לענות? למשל: רק חשבון וניסוח מכתבים" style="margin-top:6px; width:100%; ${aiCfg.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(aiCfg.custom || '')}</textarea></div>
         <div class="field"><label>הגדרה לכל עובד</label>
           <div class="hint" style="font-size:12.5px; margin-bottom:6px;">אפשר לפתוח לגמרי לעובד אחד, ולהגביל או לחסום עובד אחר.</div>
-          ${emps.map(e => { const v = aiCfg.perEmp[e.id] || {}; return `<div class="ai-emp-row"><b>${escapeHtml(e.name || '')}</b><select data-ai-emp="${e.id}">${modeOpts(v.mode || '', true)}</select><textarea data-ai-emp-custom="${e.id}" rows="2" placeholder="על מה מותר לעוזר לענות לעובד הזה?" style="${v.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(v.custom || '')}</textarea></div>`; }).join('') || '<div class="hint">אין עובדים</div>'}
+          ${emps.map(e => { const v = aiCfg.perEmp[e.id] || {}; return `<div class="ai-emp-row"><b>${escapeHtml(e.name || '')}</b><select data-ai-emp="${e.id}">${modeOpts(v.mode || '', true)}</select><select data-ai-emp-model="${e.id}" title="רמת החוכמה">${modelOpts(v.model || '', true)}</select><textarea data-ai-emp-custom="${e.id}" rows="2" placeholder="על מה מותר לעוזר לענות לעובד הזה?" style="${v.mode === 'custom' ? '' : 'display:none;'}">${escapeHtml(v.custom || '')}</textarea></div>`; }).join('') || '<div class="hint">אין עובדים</div>'}
         </div>
         <p class="hint" style="font-size:12.5px;">חיפוש באינטרנט עולה כ-4 אגורות לחיפוש, ודורש שחיפוש באינטרנט (Web search) יהיה מופעל במסוף של Anthropic.</p>
         <div class="error-msg" id="aiCfgErr"></div>
@@ -6517,7 +6518,7 @@ async function renderAdminSettings(){
     aiSave.disabled = true; aiSave.textContent = 'רגע…';
     const cur = await loadAppSettings();
     const perEmp = {};
-    content.querySelectorAll('[data-ai-emp]').forEach(sel => { if(!sel.value) return; perEmp[sel.dataset.aiEmp] = { mode: sel.value, custom: sel.value === 'custom' ? content.querySelector(`[data-ai-emp-custom="${sel.dataset.aiEmp}"]`).value.trim().slice(0, 500) : '' }; });
+    content.querySelectorAll('[data-ai-emp]').forEach(sel => { const id = sel.dataset.aiEmp, mdl = content.querySelector(`[data-ai-emp-model="${id}"]`).value; if(!sel.value && !mdl) return; perEmp[id] = { mode: sel.value, model: mdl, custom: sel.value === 'custom' ? content.querySelector(`[data-ai-emp-custom="${id}"]`).value.trim().slice(0, 500) : '' }; });
     const mode = document.getElementById('aiMode').value;
     const ai = { enabled: document.getElementById('aiOn').checked, model: document.getElementById('aiModel').value, mode, custom: mode === 'custom' ? document.getElementById('aiCustom').value.trim().slice(0, 500) : '', perEmp, blocked: Object.keys(perEmp).filter(k => perEmp[k].mode === 'off') };
     const ok = await saveAppSettings({ ...cur, ai });
