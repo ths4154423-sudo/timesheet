@@ -11031,7 +11031,19 @@ async function aiApply(emp, actions){
 // "העוזר שלי" נפתח כשיחה רגילה בצ'אט (מסך מלא). ההיסטוריה נשמרת במכשיר בלבד.
 function aiHistKey(empId){ return 'aiChat:' + empId; }
 function aiLoadHist(empId){ try{ const a = JSON.parse(localStorage.getItem(aiHistKey(empId)) || '[]'); return Array.isArray(a) ? a.slice(-60).map(m => m.id ? m : { ...m, id: uid() }) : []; }catch(e){ return []; } }
-function aiSaveHist(empId, list){ const keep = list.slice(-60), n = keep.length; const out = keep.map((m, i) => m.images && i < n - 6 ? { ...m, images: m.images.filter(x => !/^data:/.test(x.url)) } : m); try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out)); }catch(e){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out.map(m => ({ ...m, images: undefined })))); }catch(e2){} } }
+// גיבוי בענן: chats/<empId>__ai (בלי תמונות מוטמעות, כדי שהמסמך יישאר קטן) – כך השיחה נשמרת גם במכשיר אחר
+const aiCloudTimers = {};
+function aiCloudSave(empId, list){
+  clearTimeout(aiCloudTimers[empId]);
+  aiCloudTimers[empId] = setTimeout(() => {
+    const clean = list.slice(-60).map(m => ({ id: m.id || '', role: m.role, text: String(m.text || '').slice(0, 4000), at: m.at || '', ...(m.hidden ? { hidden: true } : {}), ...(m.status ? { status: m.status } : {}), images: (m.images || []).filter(x => /^https:/.test(x.url)).map(x => ({ url: x.url, caption: x.caption || '', page: x.page || '' })) }));
+    setDoc(doc(db, 'chats', empId + '__ai'), { aiMsgs: clean, savedAt: Date.now() }).catch(e => console.error('ai cloud save', e));
+  }, 800);
+}
+async function aiCloudLoad(empId){
+  try{ const snap = await withTimeout(getDoc(doc(db, 'chats', empId + '__ai')), 15000, 'aiCloud'); return snap.exists() ? snap.data() : null; }catch(e){ console.error('ai cloud load', e); return null; }
+}
+function aiSaveHist(empId, list, noCloud){ if(!noCloud){ aiCloudSave(empId, list); try{ localStorage.setItem(aiHistKey(empId) + ':at', String(Date.now())); }catch(e){} } const keep = list.slice(-60), n = keep.length; const out = keep.map((m, i) => m.images && i < n - 6 ? { ...m, images: m.images.filter(x => !/^data:/.test(x.url)) } : m); try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out)); }catch(e){ try{ localStorage.setItem(aiHistKey(empId), JSON.stringify(out.map(m => ({ ...m, images: undefined })))); }catch(e2){} } }
 // קריאת קובץ לעוזר: תמונה מוקטנת ל-JPEG, PDF כמו שהוא, אקסל/CSV/טקסט – כטקסט
 function aiB64(blob){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
 async function aiReadFile(f){
@@ -11099,6 +11111,16 @@ function openAiAssistant(emp){
   const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
   const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at, m.id); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
   paint();
+  aiCloudLoad(emp.id).then(c => {
+    if(!c || !Array.isArray(c.aiMsgs)) { if(msgs.length) aiCloudSave(emp.id, msgs); return; }
+    let localAt = 0; try{ localAt = Number(localStorage.getItem(aiHistKey(emp.id) + ':at')) || 0; }catch(e){}
+    if((c.savedAt || 0) > localAt && state._chatOpenId === 'ai' && document.body.contains(body)){
+      const localImgs = Object.fromEntries(msgs.filter(m => m.images && m.images.length).map(m => [m.id, m.images]));
+      msgs.length = 0; c.aiMsgs.forEach(m => msgs.push({ ...m, images: (m.images && m.images.length) ? m.images : localImgs[m.id] }));
+      aiSaveHist(emp.id, msgs, true); try{ localStorage.setItem(aiHistKey(emp.id) + ':at', String(c.savedAt)); }catch(e){}
+      paint();
+    } else if(localAt > (c.savedAt || 0) && msgs.length) aiCloudSave(emp.id, msgs);
+  });
   document.getElementById('aiClear').onclick = () => { msgs.length = 0; aiSaveHist(emp.id, msgs); paint(); };
   bridge('ai-assist', { warm: true }).catch(() => {});
   const fit = () => { input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px'; };
