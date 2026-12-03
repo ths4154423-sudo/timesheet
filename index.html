@@ -8307,7 +8307,7 @@ async function renderEmployeeSettings(emp){
     <div class="card">
       <h3>הגדרות</h3>
       ${SETTINGS_CATEGORIES.map((cat, i) => `
-        <button type="button" data-open-category="${cat.key}" style="width:100%; text-align:right; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; margin-top:${i === 0 ? '0' : '10px'}; position:relative; background:var(--paper-alt); border:none; border-radius:12px; color:var(--ink); cursor:pointer; font-family:'Heebo',sans-serif; font-size:14px;">
+        <button type="button" data-open-category="${cat.key}" style="width:100%; text-align:right; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; margin-top:${i === 0 ? '0' : '10px'}; position:relative; background:color-mix(in srgb, var(--brass) 14%, #fff); border:1.5px solid color-mix(in srgb, var(--brass) 45%, transparent); border-radius:12px; color:var(--ink); cursor:pointer; font-family:'Heebo',sans-serif; font-size:14px;">
           <span>
             <span style="display:block; font-weight:600;">${cat.icon} ${escapeHtml(cat.label)}${cat.key === 'requests' ? '<span id="settingsRequestsBadge" class="pulse-dot" style="display:none; margin-inline-start:8px; background:var(--danger); color:#fff; border-radius:50%; width:8px; height:8px;"></span>' : ''}</span>
             <span class="hint" style="display:block; margin-top:2px; font-size:13px;">${escapeHtml(cat.hint)}</span>
@@ -8415,7 +8415,7 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
     <div class="card">
       <h3>${category ? category.icon + ' ' + escapeHtml(category.label) : 'הגדרות'}</h3>
       ${appearMenu ? APPEAR_GROUPS.map((g, i) => `
-        <button type="button" data-asub="${g[0]}" style="width:100%; text-align:right; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; margin-top:${i === 0 ? '0' : '10px'}; background:var(--paper-alt); border:none; border-radius:12px; color:var(--ink); font:inherit; cursor:pointer;">
+        <button type="button" data-asub="${g[0]}" style="width:100%; text-align:right; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; margin-top:${i === 0 ? '0' : '10px'}; background:color-mix(in srgb, var(--brass) 14%, #fff); border:1.5px solid color-mix(in srgb, var(--brass) 45%, transparent); border-radius:12px; color:var(--ink); font:inherit; cursor:pointer;">
           <span>
             <span style="display:block; font-weight:600;">${g[1]} ${g[2]}</span>
             <span class="hint" style="display:block; margin-top:2px; font-size:13px;">${g[3]}</span>
