@@ -6388,6 +6388,11 @@ async function renderAdminSettings(){
       </div>
     `,
     welcome: () => `
+      <div class="tabs" style="margin-bottom:14px;">
+        <button type="button" class="tab${state._welcomeSub !== 'emps' ? ' active' : ''}" data-wsub="general">כללי</button>
+        <button type="button" class="tab${state._welcomeSub === 'emps' ? ' active' : ''}" data-wsub="emps">לפי עובד</button>
+      </div>
+      ${state._welcomeSub !== 'emps' ? `
       <div class="card">
         <h3>תמונת כניסה לעובד</h3>
         <div class="hint" style="font-size:12.5px; margin-bottom:14px;">התמונה שמוצגת לעובד מיד אחרי שהוא מקליד את הקוד האישי שלו.</div>
@@ -6404,7 +6409,7 @@ async function renderAdminSettings(){
           ${welcomeSettings.welcomeImage ? '<button type="button" class="btn ghost" id="welcomeResetImg">חזרה למקורית</button>' : ''}
         </div>
         <div class="error-msg" id="welcomeErr"></div>
-      </div>
+      </div>` : `
       <div class="card">
         <h3>תמונה נפרדת לכל עובד</h3>
         <div class="hint" style="font-size:12.5px; margin-bottom:12px;">עובד עם תמונה משלו יראה אותה במקום התמונה הכללית. בלי תמונה אישית – יוצגת הכללית.</div>
@@ -6419,7 +6424,8 @@ async function renderAdminSettings(){
             <button type="button" class="btn ghost small" data-wimg-pick="${escapeHtml(e.id)}">החלפה</button>
             ${es.welcomeImage ? `<button type="button" class="btn ghost small" data-wimg-reset="${escapeHtml(e.id)}">איפוס</button>` : ''}
           </div>`; }).join('') : '<div class="hint">אין עובדים.</div>'}
-      </div>
+        <div class="error-msg" id="welcomeErr"></div>
+      </div>`}
     `,
     announcement: () => `
       <div class="card">
@@ -6626,13 +6632,17 @@ async function renderAdminSettings(){
       showToast(okMsg);
       return true;
     };
-    document.getElementById('welcomeEnabled').onchange = async (e) => {
+    document.querySelectorAll('[data-wsub]').forEach(b => b.onclick = () => { state._welcomeSub = b.dataset.wsub; renderAdminSettings(); });
+    const wEn = document.getElementById('welcomeEnabled');
+    if(wEn) wEn.onchange = async (e) => {
       const want = e.target.checked;
       if(!(await wSave({ welcomeEnabled: want }, want ? 'תמונת הכניסה תוצג לעובדים' : 'תמונת הכניסה כובתה'))) e.target.checked = !want;
       document.getElementById('welcomeBox').style.opacity = e.target.checked ? '' : '.4';
     };
-    document.getElementById('welcomePick').onclick = () => document.getElementById('welcomeImageFile').click();
-    document.getElementById('welcomeImageFile').onchange = async (e) => {
+    const wPick = document.getElementById('welcomePick');
+    if(wPick) wPick.onclick = () => document.getElementById('welcomeImageFile').click();
+    const wFile = document.getElementById('welcomeImageFile');
+    if(wFile) wFile.onchange = async (e) => {
       const f = e.target.files[0];
       if(!f) return;
       let data;
