@@ -3385,10 +3385,12 @@ async function renderEmployeeLogin(){
       }
       const todayEntries = hoursData[currentMonthStr()] || [];
       const alreadyStarted = !!findOpenEntryToday(todayEntries);
-      if(alreadyStarted){
+      const welcomeCfg = await loadAppSettings();
+      state._appSettings = welcomeCfg;
+      if(alreadyStarted || welcomeCfg.welcomeEnabled === false){
         renderEmployeeDashboard(emp, null, hoursData);
       }else{
-        showWelcomeSplash(emp, () => renderEmployeeDashboard(emp, null, hoursData));
+        showWelcomeSplash(emp, () => renderEmployeeDashboard(emp, null, hoursData), welcomeCfg.welcomeImage);
       }
     };
   }
@@ -4440,14 +4442,14 @@ function billsHtml(amountShekels){
     return `<div class="bill-group">${shape}${p.count > 1 ? `<div class="bill-count">×${p.count}</div>` : ''}</div>`;
   }).join('') + `</div>`;
 }
-function showWelcomeSplash(emp, onDone){
+function showWelcomeSplash(emp, onDone, customImage){
   try{
     const overlay = document.createElement('div');
     overlay.className = 'welcome-overlay';
     const text = 'וזכרת כי הוא הנותן לך כח לעשות חיל';
     // הפסוק נכנס מצד ימין ועולה לאורך קשת (חצי עיגול) בחלק העליון של המסך, מעל התמונה
     overlay.innerHTML = `
-      <img src="welcome.webp" alt="" class="welcome-bg" />
+      <img src="${customImage && /^data:image\//.test(customImage) ? customImage : 'welcome.webp'}" alt="" class="welcome-bg" />
       <svg class="welcome-arc" viewBox="0 0 400 170" aria-label="${escapeHtml(text)}">
         <defs><path id="welcomeArcPath" d="M 18 160 A 182 150 0 0 1 382 160" /></defs>
         <text class="welcome-arc-text" text-anchor="middle">
@@ -6214,6 +6216,7 @@ const ADMIN_SETTINGS_TABS = [
   { key: 'whatsapp', label: 'וואטסאפ לדוחות' },
   { key: 'autosend', label: 'שליחה אוטומטית' },
   { key: 'announcement', label: 'הודעה לעובדים' },
+  { key: 'welcome', label: 'תמונת כניסה' },
   { key: 'ai', label: 'ניהול העוזר החכם שלי' },
   { key: 'admins', label: 'מנהלים' },
   { key: 'security', label: 'אבטחה' },
@@ -6245,6 +6248,7 @@ async function renderAdminSettings(){
   if(state._adminSettingsTab === 'password') state._adminSettingsTab = 'security';
   const activeTab = state._adminSettingsTab || 'email';
   const announcement = activeTab === 'announcement' ? await loadAnnouncement() : null;
+  const welcomeSettings = activeTab === 'welcome' ? await loadAppSettings() : null;
   const managerEmail = activeTab === 'email' ? await loadManagerEmail() : null;
   const managerWhatsapp = activeTab === 'whatsapp' ? await loadManagerWhatsapp() : null;
   const emailjsConfig = activeTab === 'autosend' ? await loadEmailjsConfig() : null;
@@ -6377,6 +6381,20 @@ async function renderAdminSettings(){
             <button type="button" class="btn ghost" id="startAutosendEdit">עריכה</button>
           </div>
         `}
+      </div>
+    `,
+    welcome: () => `
+      <div class="card">
+        <h3>תמונת כניסה לעובד</h3>
+        <div class="hint" style="font-size:12.5px; margin-bottom:10px;">התמונה שמוצגת לעובד מיד אחרי שהוא מקליד את הקוד האישי שלו.</div>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:12px;">
+          <input type="checkbox" id="welcomeEnabled" ${welcomeSettings.welcomeEnabled !== false ? 'checked' : ''} />
+          <span>להציג את תמונת הכניסה אחרי הכניסה עם קוד</span>
+        </label>
+        <img id="welcomePreview" src="${escapeHtml(welcomeSettings.welcomeImage || 'welcome.webp')}" style="max-width:100%; max-height:260px; border-radius:6px; margin-bottom:12px; display:block;" />
+        <div class="field"><label>החלפת תמונה</label><input type="file" id="welcomeImageFile" accept="image/*" /></div>
+        ${welcomeSettings.welcomeImage ? '<div class="actions" style="justify-content:flex-start; margin-top:8px;"><button type="button" class="btn ghost small" id="welcomeResetImg">חזרה לתמונה המקורית</button></div>' : ''}
+        <div class="error-msg" id="welcomeErr"></div>
       </div>
     `,
     announcement: () => `
@@ -6572,6 +6590,40 @@ async function renderAdminSettings(){
   if(startAutosendEdit) startAutosendEdit.onclick = () => { state._autosendEditMode = true; renderAdminSettings(); };
   const cancelAutosendEdit = document.getElementById('cancelAutosendEdit');
   if(cancelAutosendEdit) cancelAutosendEdit.onclick = () => { state._autosendEditMode = false; state._emailjsDraft = null; renderAdminSettings(); };
+  if(welcomeSettings){
+    const wErr = document.getElementById('welcomeErr');
+    const wSave = async (patch, okMsg) => {
+      const updated = { ...welcomeSettings, ...patch };
+      const ok = await saveAppSettings(updated);
+      if(ok !== true){ wErr.textContent = 'שגיאה בשמירה: ' + ok; return false; }
+      wErr.textContent = '';
+      state._appSettings = updated;
+      Object.assign(welcomeSettings, patch);
+      showToast(okMsg);
+      return true;
+    };
+    document.getElementById('welcomeEnabled').onchange = async (e) => {
+      const want = e.target.checked;
+      if(!(await wSave({ welcomeEnabled: want }, want ? 'תמונת הכניסה תוצג לעובדים' : 'תמונת הכניסה כובתה'))) e.target.checked = !want;
+    };
+    document.getElementById('welcomeImageFile').onchange = async (e) => {
+      const f = e.target.files[0];
+      if(!f) return;
+      let data;
+      try{ data = await resizeImageFile(f, 1100, 0.8); }
+      catch(err){ wErr.textContent = 'שגיאה בקריאת התמונה'; return; }
+      if(await wSave({ welcomeImage: data }, 'תמונת הכניסה הוחלפה')) renderAdminSettings();
+    };
+    const wReset = document.getElementById('welcomeResetImg');
+    if(wReset) wReset.onclick = async () => {
+      const updated = { ...welcomeSettings }; delete updated.welcomeImage;
+      const ok = await saveAppSettings(updated);
+      if(ok !== true){ wErr.textContent = 'שגיאה בשמירה: ' + ok; return; }
+      state._appSettings = updated;
+      showToast('הוחזרה התמונה המקורית');
+      renderAdminSettings();
+    };
+  }
   let removeAnnouncementFlag = false;
   const removeAnnouncementBtn = document.getElementById('removeAnnouncementImg');
   if(removeAnnouncementBtn){
