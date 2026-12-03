@@ -645,6 +645,9 @@
 .wa-c-prev{ font-size:13.5px; color:#667781; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wa-c-unread{ background:#25D366; color:#fff; font-size:12px; font-weight:700; min-width:20px; height:20px; border-radius:10px; padding:0 6px; display:flex; align-items:center; justify-content:center; }
 .wa-room{ padding:0; overflow:hidden; }
+.wa-daysep{ display:flex; justify-content:center; margin:10px 0 6px; position:sticky; top:4px; z-index:3; pointer-events:none; }
+.wa-daysep span{ background:#FFFFFF; color:#54656F; font-size:12.5px; padding:5px 12px; border-radius:8px; box-shadow:0 1px .5px rgba(11,20,26,.13); }
+body.wa-dark .wa-daysep span{ background:#182229; color:#8696A0; }
 .wa-room-head{ display:flex; align-items:center; gap:10px; padding:10px 14px; background:#F0F2F5; border-bottom:1px solid #E9EDEF; }
 .wa-room-head b{ display:block; }
 .wa-room-sub{ display:block; font-size:12.5px; color:#667781; min-height:16px; }
@@ -9140,6 +9143,15 @@ async function refreshChatBadge(role){
     if(b) b.textContent = n ? String(n) : '';
   }catch(e){}
 }
+function chatDayKey(at){ const d = new Date(at || Date.now()); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+function chatDayLabel(at){
+  const d = new Date(at || Date.now()), t = new Date(); t.setHours(0,0,0,0);
+  const x = new Date(d); x.setHours(0,0,0,0); const diff = Math.round((t - x) / 86400000);
+  if(diff === 0) return 'היום'; if(diff === 1) return 'אתמול';
+  if(diff > 1 && diff < 7) return 'יום ' + ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][d.getDay()];
+  return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+}
+function chatDaySep(at){ return `<div class="wa-daysep"><span>${chatDayLabel(at)}</span></div>`; }
 function chatTime(at){
   const d = String(at || '').slice(0, 10), tm = String(at || '').slice(11, 16);
   return (d === todayStr() ? '' : d.split('-').reverse().slice(0, 2).join('/') + ' ') + tm;
@@ -9379,7 +9391,9 @@ function chatPickMembers(list, selected, askName, title){
   });
 }
 function chatBubblesHtml(ch, me, isGroup, members){
-  return visibleMsgs(ch, me).map(m => {
+  let lastDay = '';
+  return visibleMsgs(ch, me).map(m => { const dk = chatDayKey(m.at), sep = dk !== lastDay ? chatDaySep(m.at) : ''; lastDay = dk; return sep + chatBubbleHtml(m); }).join('');
+  function chatBubbleHtml(m){
     const mine = m.from === me;
     const others = members.filter(x => x !== m.from);
     const seenAll = others.length && others.every(x => (m.seenBy || []).includes(x));
@@ -9412,7 +9426,7 @@ function chatBubblesHtml(ch, me, isGroup, members){
       ${m.ack ? (mine ? `<button type="button" class="wa-ack-who" data-ack-who="${m.id}">✔ אישרו ${ackN} מתוך ${ackOthers.length}${m.ackReminded && ackN < ackOthers.length ? ' · 🔔 נשלחה תזכורת' : ''}</button>` : me === '__viewer__' ? '' : (m.acks || {})[me] ? '<div class="wa-ack-done">✔ אישרת קריאה</div>' : `<button type="button" class="wa-ack-btn" data-ack="${m.id}">קראתי ✔</button>`) : ''}
       <span class="wa-time">${m.scheduled ? '<i class="wa-edited">⏰</i>' : ''}${m.edited ? '<i class="wa-edited">נערכה</i>' : ''}${chatTime(m.at)}${mine ? ` <span class="wa-ticks${seenAll ? ' seen' : ''}">${WAI.ticks}</span>` : ''}</span>
     </div>${reactHtml}</div>`;
-  }).join('');
+  }
 }
 async function renderChatRoom(role, otherId){
   stopChatHomeWatch();
@@ -11100,7 +11114,7 @@ function openAiAssistant(emp){
   const body = document.getElementById('chatBody'), input = document.getElementById('chatInput');
   document.getElementById('chatRoomBack').onclick = () => renderChatHome('emp');
   const toBottom = () => { body.scrollTop = body.scrollHeight; };
-  const row = (mine, html, at, id) => { const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${id ? `<button type="button" class="wa-del" title="מחיקה" aria-label="מחיקת ההודעה">🗑</button>` : ''}${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); if(id){ d.dataset.aid = id; d.querySelector('.wa-del').onclick = (e) => { e.stopPropagation(); delMsg(id, d); }; } toBottom(); return d.firstElementChild; };
+  const row = (mine, html, at, id) => { const dk = chatDayKey(at); if(body._lastDay !== dk){ body._lastDay = dk; body.insertAdjacentHTML('beforeend', chatDaySep(at)); } const d = document.createElement('div'); d.className = 'wa-row ' + (mine ? 'out' : 'in'); d.innerHTML = `<div class="wa-bubble">${id ? `<button type="button" class="wa-del" title="מחיקה" aria-label="מחיקת ההודעה">🗑</button>` : ''}${html}<span class="wa-time">${chatTime(at || new Date().toISOString())}</span></div>`; body.appendChild(d); if(id){ d.dataset.aid = id; d.querySelector('.wa-del').onclick = (e) => { e.stopPropagation(); delMsg(id, d); }; } toBottom(); return d.firstElementChild; };
   const delMsg = async (id, el) => {
     if(!(await showConfirmModal('למחוק את ההודעה?'))) return;
     const i = msgs.findIndex(m => m.id === id); if(i < 0) return;
@@ -11108,8 +11122,8 @@ function openAiAssistant(emp){
     const n = msgs[i + 1] && msgs[i + 1].hidden ? 2 : 1;
     msgs.splice(i, n); aiSaveHist(emp.id, msgs); el.remove();
   };
-  const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>');
-  const paint = () => { body.innerHTML = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at, m.id); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
+  const intro = () => row(false, 'שלום! כתבו לי מה לעדכן בשעות, ואני אכין את השינוי לאישור שלכם.<div class="ai-ex">לדוגמה: "ביום שלישי התחלתי ב-8:15" · "תוסיף הפסקה אתמול 12:00–12:30" · "שכחתי לסגור את ה-28, סיימתי ב-16:00" · "חופשה מ-5 עד 7"</div>', (msgs.find(m => !m.hidden && m.at) || {}).at);
+  const paint = () => { body.innerHTML = ''; body._lastDay = ''; intro(); msgs.forEach(m => { if(m.hidden) return; const b = row(m.role === 'user', aiImagesHtml(m.images) + escapeHtml(m.text).replace(/\n/g, '<br>'), m.at, m.id); if(m.status) b.insertAdjacentHTML('beforeend', `<div class="ai-done${m.status === 'no' ? ' no' : ''}">${m.status === 'no' ? 'בוטל' : '✓ עודכן'}</div>`); }); };
   paint();
   aiCloudLoad(emp.id).then(c => {
     if(!c || !Array.isArray(c.aiMsgs)) { if(msgs.length) aiCloudSave(emp.id, msgs); return; }
