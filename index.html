@@ -6386,14 +6386,19 @@ async function renderAdminSettings(){
     welcome: () => `
       <div class="card">
         <h3>תמונת כניסה לעובד</h3>
-        <div class="hint" style="font-size:12.5px; margin-bottom:10px;">התמונה שמוצגת לעובד מיד אחרי שהוא מקליד את הקוד האישי שלו.</div>
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:12px;">
-          <input type="checkbox" id="welcomeEnabled" ${welcomeSettings.welcomeEnabled !== false ? 'checked' : ''} />
-          <span>להציג את תמונת הכניסה אחרי הכניסה עם קוד</span>
+        <div class="hint" style="font-size:12.5px; margin-bottom:14px;">התמונה שמוצגת לעובד מיד אחרי שהוא מקליד את הקוד האישי שלו.</div>
+        <label style="display:flex; align-items:center; gap:12px; margin:0 0 16px; cursor:pointer; font-size:15px; color:var(--ink);">
+          <input type="checkbox" class="toggle" id="welcomeEnabled" ${welcomeSettings.welcomeEnabled !== false ? 'checked' : ''} />
+          <span style="font-weight:600;">להציג את תמונת הכניסה</span>
         </label>
-        <img id="welcomePreview" src="${escapeHtml(welcomeSettings.welcomeImage || 'welcome.webp')}" style="max-width:100%; max-height:260px; border-radius:6px; margin-bottom:12px; display:block;" />
-        <div class="field"><label>החלפת תמונה</label><input type="file" id="welcomeImageFile" accept="image/*" /></div>
-        ${welcomeSettings.welcomeImage ? '<div class="actions" style="justify-content:flex-start; margin-top:8px;"><button type="button" class="btn ghost small" id="welcomeResetImg">חזרה לתמונה המקורית</button></div>' : ''}
+        <div id="welcomeBox" style="text-align:center; background:var(--paper-alt); border-radius:12px; padding:14px; transition:opacity .2s; ${welcomeSettings.welcomeEnabled === false ? 'opacity:.4;' : ''}">
+          <img id="welcomePreview" src="${escapeHtml(welcomeSettings.welcomeImage || 'welcome.webp')}" style="max-width:100%; max-height:240px; border-radius:8px; display:inline-block; box-shadow:0 2px 10px rgba(0,0,0,.15);" />
+        </div>
+        <input type="file" id="welcomeImageFile" accept="image/*" style="display:none;" />
+        <div class="actions" style="justify-content:flex-start; margin-top:14px;">
+          <button type="button" class="btn brass" id="welcomePick">📷 החלפת תמונה</button>
+          ${welcomeSettings.welcomeImage ? '<button type="button" class="btn ghost" id="welcomeResetImg">חזרה למקורית</button>' : ''}
+        </div>
         <div class="error-msg" id="welcomeErr"></div>
       </div>
     `,
@@ -6605,7 +6610,9 @@ async function renderAdminSettings(){
     document.getElementById('welcomeEnabled').onchange = async (e) => {
       const want = e.target.checked;
       if(!(await wSave({ welcomeEnabled: want }, want ? 'תמונת הכניסה תוצג לעובדים' : 'תמונת הכניסה כובתה'))) e.target.checked = !want;
+      document.getElementById('welcomeBox').style.opacity = e.target.checked ? '' : '.4';
     };
+    document.getElementById('welcomePick').onclick = () => document.getElementById('welcomeImageFile').click();
     document.getElementById('welcomeImageFile').onchange = async (e) => {
       const f = e.target.files[0];
       if(!f) return;
