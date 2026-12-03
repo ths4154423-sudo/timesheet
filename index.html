@@ -3377,7 +3377,8 @@ async function renderEmployeeLogin(){
       state.employees = [emp];
       if(emp.chatOnly){ renderEmployeeDashboard(emp); return; }
       // מיד אחרי הקשת הקוד – לפני שהאתר נפתח – חלון "למעבר לדירתא"
-      await new Promise(res => showDirataPopup(res));
+      const prefs = await getEmpSettings(emp.id);
+      if(prefs.hideDirataPopup !== true) await new Promise(res => showDirataPopup(res));
       const hoursData = await loadHours(emp.id);
       if(hoursData === null){
         renderEmployeeDashboard(emp, null, false);
@@ -8190,6 +8191,14 @@ const EMPLOYEE_SETTINGS_DEFS = [
     type: 'checkbox',
     label: 'השתקת צליל הקופה הרושמת',
     hint: 'לא יישמע צליל "קופה רושמת" כשפותחים סיכום של יום עם סכום כסף.',
+    default: false
+  },
+  {
+    key: 'hideDirataPopup',
+    category: 'appearance',
+    type: 'checkbox',
+    label: 'ביטול ההודעה למעבר לאתר דירתא',
+    hint: 'לא תופיע ההודעה "למעבר לדירתא" מיד אחרי הקלדת הקוד האישי.',
     default: false
   },
   {
