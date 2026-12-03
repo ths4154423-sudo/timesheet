@@ -8196,6 +8196,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'hideDirataPopup',
     category: 'appearance',
+    group: 'entry',
     type: 'checkbox',
     label: 'ביטול ההודעה למעבר לאתר דירתא',
     hint: 'לא תופיע ההודעה "למעבר לדירתא" מיד אחרי הקלדת הקוד האישי.',
@@ -8204,6 +8205,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'hideWelcomeImage',
     category: 'appearance',
+    group: 'entry',
     type: 'checkbox',
     label: 'ביטול תמונת הכניסה',
     hint: 'לא תוצג התמונה שמופיעה מיד אחרי הכניסה עם הקוד האישי.',
@@ -8223,6 +8225,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'themeColor',
     category: 'appearance',
+    group: 'colors',
     type: 'color',
     label: 'צבע הכפתורים וההדגשים',
     hint: 'בחר/י את הצבע האהוב עליך — הוא ישפיע על הכפתורים וההדגשים באתר אצלך בלבד. צבע הטקסט על גביהם מותאם אוטומטית לניגודיות.',
@@ -8231,6 +8234,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'bgColor',
     category: 'appearance',
+    group: 'colors',
     type: 'color',
     label: 'צבע רקע האתר',
     hint: 'צבע הרקע הכללי של האתר אצלך.',
@@ -8239,6 +8243,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'textColor',
     category: 'appearance',
+    group: 'colors',
     type: 'auto-color',
     label: 'צבע הטקסט באתר',
     hint: 'אפשר לבחור צבע טקסט ספציפי, או להשאיר על "התאמה אוטומטית" — ואז הטקסט יהיה בהיר או כהה בהתאם לצבע הרקע שנבחר, כדי שתמיד יהיה קריא.',
@@ -8247,6 +8252,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'uiV2',
     category: 'appearance',
+    group: 'design',
     type: 'checkbox',
     label: '✨ העיצוב החדש',
     hint: 'מראה מודרני: כרטיס נוכחות כהה ובולט, רישומי החודש ככרטיסים, וסרגל ניווט בתחתית המסך. אפשר לחזור לעיצוב הרגיל בכל רגע – מבטלים את הסימון כאן.',
@@ -8255,6 +8261,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'v2Dark',
     category: 'appearance',
+    group: 'design',
     type: 'checkbox',
     label: '🌙 העיצוב החדש – בגרסה כהה',
     hint: 'רק אם העיצוב החדש פעיל: רקע כהה מלא במקום הגרסה הבהירה.',
@@ -8263,6 +8270,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'hideMirror',
     category: 'appearance',
+    group: 'more',
     type: 'checkbox',
     label: 'הסתרת כפתור המראה',
     hint: 'כפתור "🪞 מראה" לא יוצג במסך הראשי. כדי להחזיר אותו, מבטלים את הסימון כאן.',
@@ -8271,6 +8279,7 @@ const EMPLOYEE_SETTINGS_DEFS = [
   {
     key: 'darkMode',
     category: 'appearance',
+    group: 'design',
     type: 'checkbox',
     label: 'מצב כהה',
     hint: 'האתר יעבור לערכת נושא כהה (רקע כהה, טקסט בהיר) אצלך בלבד. אם בחרת גם צבעי רקע/טקסט מותאמים אישית בעיצוב וצבעים, מצב כהה גובר עליהם כל עוד הוא מופעל.',
@@ -8339,6 +8348,9 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
   stopBreakWatchdog();
   const category = SETTINGS_CATEGORIES.find(c => c.key === categoryKey);
   const defs = EMPLOYEE_SETTINGS_DEFS.filter(d => d.category === categoryKey);
+  const APPEAR_GROUPS = [['colors', '🎨 צבעים'], ['design', '✨ עיצוב'], ['entry', '🚪 כניסה'], ['more', 'עוד']];
+  const appearSub = APPEAR_GROUPS.some(g => g[0] === state._appearSub) ? state._appearSub : 'colors';
+  const visibleDefs = categoryKey === 'appearance' ? defs.filter(d => d.group === appearSub) : defs;
   setHeader(category ? (category.icon + ' ' + category.label) : 'הגדרות', '<button class="btn ghost small" id="settingsBackBtn">חזרה</button>');
   const settings = await getEmpSettings(emp.id);
   applyEmployeeTheme(settings);
@@ -8394,7 +8406,8 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
     </div>
     <div class="card">
       <h3>${category ? category.icon + ' ' + escapeHtml(category.label) : 'הגדרות'}</h3>
-      ${defs.map((def, i) => renderSettingField(def, i === 0)).join('')}
+      ${categoryKey === 'appearance' ? `<div class="tabs" style="margin-bottom:16px;">${APPEAR_GROUPS.map(g => `<button type="button" class="tab${g[0] === appearSub ? ' active' : ''}" data-asub="${g[0]}">${g[1]}</button>`).join('')}</div>` : ''}
+      ${visibleDefs.map((def, i) => renderSettingField(def, i === 0)).join('')}
       ${categoryKey === 'sound' ? `
         <button type="button" id="openRemindersBtn" style="display:flex; align-items:flex-start; gap:10px; width:100%; margin-top:18px; padding:0; border:none; background:none; color:inherit; font:inherit; cursor:pointer; text-align:right;">
           <span style="width:44px; flex:0 0 44px; text-align:center; font-size:18px; line-height:24px;">⏰</span>
@@ -8407,6 +8420,7 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
   `;
 
   document.getElementById('settingsBackBtn').onclick = () => renderEmployeeSettings(emp);
+  document.querySelectorAll('[data-asub]').forEach(b => b.onclick = () => { state._appearSub = b.dataset.asub; renderEmployeeSettingsCategory(emp, categoryKey); });
   const openRemBtn = document.getElementById('openRemindersBtn');
   if(openRemBtn) openRemBtn.onclick = () => renderEmployeeReminders(emp);
 
