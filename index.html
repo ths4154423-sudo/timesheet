@@ -3387,10 +3387,11 @@ async function renderEmployeeLogin(){
       const alreadyStarted = !!findOpenEntryToday(todayEntries);
       const welcomeCfg = await loadAppSettings();
       state._appSettings = welcomeCfg;
-      if(alreadyStarted || welcomeCfg.welcomeEnabled === false){
+      const mySettings = await getEmpSettings(emp.id);
+      if(alreadyStarted || welcomeCfg.welcomeEnabled === false || mySettings.hideWelcomeImage === true){
         renderEmployeeDashboard(emp, null, hoursData);
       }else{
-        showWelcomeSplash(emp, () => renderEmployeeDashboard(emp, null, hoursData), welcomeCfg.welcomeImage);
+        showWelcomeSplash(emp, () => renderEmployeeDashboard(emp, null, hoursData), mySettings.welcomeImage || welcomeCfg.welcomeImage);
       }
     };
   }
@@ -6249,6 +6250,9 @@ async function renderAdminSettings(){
   const activeTab = state._adminSettingsTab || 'email';
   const announcement = activeTab === 'announcement' ? await loadAnnouncement() : null;
   const welcomeSettings = activeTab === 'welcome' ? await loadAppSettings() : null;
+  const welcomeEmps = activeTab === 'welcome' ? activeEmployees() : [];
+  const welcomeEmpSettings = {};
+  if(activeTab === 'welcome') await Promise.all(welcomeEmps.map(async e => { welcomeEmpSettings[e.id] = await loadSettings(e.id); }));
   const managerEmail = activeTab === 'email' ? await loadManagerEmail() : null;
   const managerWhatsapp = activeTab === 'whatsapp' ? await loadManagerWhatsapp() : null;
   const emailjsConfig = activeTab === 'autosend' ? await loadEmailjsConfig() : null;
@@ -6400,6 +6404,21 @@ async function renderAdminSettings(){
           ${welcomeSettings.welcomeImage ? '<button type="button" class="btn ghost" id="welcomeResetImg">חזרה למקורית</button>' : ''}
         </div>
         <div class="error-msg" id="welcomeErr"></div>
+      </div>
+      <div class="card">
+        <h3>תמונה נפרדת לכל עובד</h3>
+        <div class="hint" style="font-size:12.5px; margin-bottom:12px;">עובד עם תמונה משלו יראה אותה במקום התמונה הכללית. בלי תמונה אישית – יוצגת הכללית.</div>
+        ${welcomeEmps.length ? welcomeEmps.map(e => { const es = welcomeEmpSettings[e.id] || {}; return `
+          <div style="display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap;">
+            <img src="${escapeHtml(es.welcomeImage || welcomeSettings.welcomeImage || 'welcome.webp')}" style="width:64px; height:64px; object-fit:cover; border-radius:8px; ${es.welcomeImage ? 'box-shadow:0 0 0 2px var(--brass);' : 'opacity:.6;'}" />
+            <div style="flex:1; min-width:120px;">
+              <div style="font-weight:600;">${escapeHtml(e.name)}</div>
+              <div class="hint" style="font-size:12.5px;">${es.welcomeImage ? 'תמונה אישית' : 'התמונה הכללית'}${es.hideWelcomeImage ? ' · העובד כיבה את התמונה' : ''}</div>
+            </div>
+            <input type="file" accept="image/*" data-wimg-file="${escapeHtml(e.id)}" style="display:none;" />
+            <button type="button" class="btn ghost small" data-wimg-pick="${escapeHtml(e.id)}">החלפה</button>
+            ${es.welcomeImage ? `<button type="button" class="btn ghost small" data-wimg-reset="${escapeHtml(e.id)}">איפוס</button>` : ''}
+          </div>`; }).join('') : '<div class="hint">אין עובדים.</div>'}
       </div>
     `,
     announcement: () => `
@@ -6621,6 +6640,21 @@ async function renderAdminSettings(){
       catch(err){ wErr.textContent = 'שגיאה בקריאת התמונה'; return; }
       if(await wSave({ welcomeImage: data }, 'תמונת הכניסה הוחלפה')) renderAdminSettings();
     };
+    const wEmpSave = async (id, patch, msg) => {
+      const ok = await saveDoc(() => setDoc(doc(db, 'settings', id), patch, { merge: true }), 'welcomeEmpImg');
+      if(ok !== true){ wErr.textContent = 'שגיאה בשמירה: ' + ok; return; }
+      if(state._settingsCache && state._settingsCache.empId === id) state._settingsCache = null;
+      showToast(msg);
+      renderAdminSettings();
+    };
+    document.querySelectorAll('[data-wimg-pick]').forEach(b => b.onclick = () => document.querySelector(`[data-wimg-file="${b.dataset.wimgPick}"]`).click());
+    document.querySelectorAll('[data-wimg-file]').forEach(inp => inp.onchange = async () => {
+      const f = inp.files[0]; if(!f) return;
+      let data;
+      try{ data = await resizeImageFile(f, 1100, 0.8); }catch(err){ wErr.textContent = 'שגיאה בקריאת התמונה'; return; }
+      wEmpSave(inp.dataset.wimgFile, { welcomeImage: data }, 'התמונה האישית נשמרה');
+    });
+    document.querySelectorAll('[data-wimg-reset]').forEach(b => b.onclick = () => wEmpSave(b.dataset.wimgReset, { welcomeImage: null }, 'התמונה האישית הוסרה'));
     const wReset = document.getElementById('welcomeResetImg');
     if(wReset) wReset.onclick = async () => {
       const updated = { ...welcomeSettings }; delete updated.welcomeImage;
@@ -8146,6 +8180,14 @@ const EMPLOYEE_SETTINGS_DEFS = [
     type: 'checkbox',
     label: 'השתקת צליל הקופה הרושמת',
     hint: 'לא יישמע צליל "קופה רושמת" כשפותחים סיכום של יום עם סכום כסף.',
+    default: false
+  },
+  {
+    key: 'hideWelcomeImage',
+    category: 'appearance',
+    type: 'checkbox',
+    label: 'ביטול תמונת הכניסה',
+    hint: 'לא תוצג התמונה שמופיעה מיד אחרי הכניסה עם הקוד האישי.',
     default: false
   },
   {
