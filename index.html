@@ -1024,6 +1024,11 @@ body.wa-haswall .lk-chat{ background:var(--wa-wall) !important; background-color
 .lk-walls small{ font-size:11px; background:rgba(255,255,255,.85); border-radius:6px; padding:0 5px; color:#3B4A54; }
 .lk-none{ background:#fff; align-items:center !important; font-size:13px; color:#54656F; }
 .lk-up{ flex-direction:column; align-items:center; justify-content:center; font-size:20px; background:#F5F6F6; margin:0; }
+.wa-room.room-themed .wa-room-head, body:not(.wa-dark) .wa-room.room-themed .wa-room-head{ background:var(--wa-head) !important; }
+body:not(.wa-dark) .wa-room.room-themed .wa-row.out .wa-bubble{ background:var(--wa-out) !important; }
+body:not(.wa-dark) .wa-room.room-themed .wa-row.out .wa-bubble::before{ border-color:transparent var(--wa-out) transparent transparent !important; }
+body:not(.wa-dark) .wa-room.room-themed .wa-btn.send{ background:var(--wa-accent) !important; }
+body:not(.wa-dark) .wa-room.room-themed .wa-chat{ background-color:var(--wa-chatbg) !important; }
 .wa-room.room-wall .wa-chat{ background:var(--room-wall) !important; background-color:var(--wa-chatbg, #EFEAE2) !important; }
 /* ---- מצב כהה: ליטוש ---- */
 body.wa-dark .wa-full, body.wa-dark .wa-full-body, body.wa-dark .wa-room, body.wa-dark .wa-full-body .card{ background:#0B141A; }
@@ -10580,7 +10585,7 @@ function openSoundPicker(role, btn){
 }
 function soundKeyDoc(role){ return role === 'mgr' ? 'mgr-prefs' : (state.currentEmployee && state.currentEmployee.id); }
 async function loadMsgSoundPref(role){
-  try{ const id = soundKeyDoc(role); if(!id) return; const snap = await getDoc(doc(db, 'settings', id)); const d = snap.exists() ? snap.data() : {}; state._msgSoundMuted = !!d.muteMsgSound; state._msgSound = Number(d.msgSound) || 0; state._chatMutes = d.chatMutes || {}; state._chatArchive = d.chatArchive || []; state._msgReminders = d.msgReminders || []; state._chatLook = { theme: d.chatTheme || '', wall: d.chatWall || '' }; state._chatWalls = d.chatWalls || {}; state._chatPins = d.chatPins || []; state._chatUnreadMarks = d.chatUnreadMarks || []; state._dndUntil = d.dndUntil || null; state._autoReply = d.autoReply || null; applyChatLook();
+  try{ const id = soundKeyDoc(role); if(!id) return; const snap = await getDoc(doc(db, 'settings', id)); const d = snap.exists() ? snap.data() : {}; state._msgSoundMuted = !!d.muteMsgSound; state._msgSound = Number(d.msgSound) || 0; state._chatMutes = d.chatMutes || {}; state._chatArchive = d.chatArchive || []; state._msgReminders = d.msgReminders || []; state._chatLook = { theme: d.chatTheme || '', wall: d.chatWall || '' }; state._chatWalls = d.chatWalls || {}; state._chatThemes = d.chatThemes || {}; state._chatPins = d.chatPins || []; state._chatUnreadMarks = d.chatUnreadMarks || []; state._dndUntil = d.dndUntil || null; state._autoReply = d.autoReply || null; applyChatLook();
     const b = document.getElementById('msgSoundBtn'); if(b) b.textContent = chatDnd() ? '⛔' : state._msgSoundMuted ? '🔕' : '🔔'; }catch(e){}
 }
 async function setMsgSoundPref(role, patch){
@@ -10593,7 +10598,8 @@ async function setMsgSoundPref(role, patch){
   if('autoReply' in patch) state._autoReply = patch.autoReply;
   if('dndUntil' in patch){ state._dndUntil = patch.dndUntil; const b = document.getElementById('msgSoundBtn'); if(b) b.textContent = chatDnd() ? '⛔' : state._msgSoundMuted ? '🔕' : '🔔'; }
   if('chatUnreadMarks' in patch) state._chatUnreadMarks = patch.chatUnreadMarks;
-  if('chatWalls' in patch){ state._chatWalls = patch.chatWalls; const r = document.querySelector('.wa-room'); if(r && state._chatOpenId) applyRoomWall(r, state._chatOpenId); }
+  if('chatThemes' in patch) state._chatThemes = patch.chatThemes;
+  if('chatWalls' in patch || 'chatThemes' in patch){ if('chatWalls' in patch) state._chatWalls = patch.chatWalls; const r = document.querySelector('.wa-room'); if(r && state._chatOpenId) applyRoomWall(r, state._chatOpenId); }
   if('chatTheme' in patch || 'chatWall' in patch){ state._chatLook = { ...(state._chatLook || {}), ...('chatTheme' in patch ? { theme: patch.chatTheme } : {}), ...('chatWall' in patch ? { wall: patch.chatWall } : {}) }; applyChatLook(); }
   const id = soundKeyDoc(role); if(!id) return;
   await saveDoc(() => setDoc(doc(db, 'settings', id), patch, { merge: true }), 'msgSound');
@@ -11411,6 +11417,10 @@ function applyRoomWall(roomEl, chatId){
   const v = (state._chatWalls || {})[chatId], css = v === 'none' ? 'none' : wallCss(v);
   if(css) roomEl.style.setProperty('--room-wall', css); else roomEl.style.removeProperty('--room-wall');
   roomEl.classList.toggle('room-wall', !!css);
+  // צבע לשיחה מסוימת (chatThemes[chatId]) גובר על הצבע הכללי
+  const tk = (state._chatThemes || {})[chatId], th = tk != null ? CHAT_THEMES[tk] : null;
+  ['head','out','accent','chatbg'].forEach(k => { const val = th ? th[k === 'chatbg' ? 'bg' : k] : ''; if(val) roomEl.style.setProperty('--wa-' + k, val); else roomEl.style.removeProperty('--wa-' + k); });
+  roomEl.classList.toggle('room-themed', !!th);
 }
 function applyChatLook(){
   const lk = state._chatLook || {}, th = CHAT_THEMES[lk.theme] || CHAT_THEMES[''], b = document.body.style;
@@ -11432,13 +11442,13 @@ function shrinkWall(file){
 }
 function openChatLook(role, chatId){
   const per = !!chatId;
-  const lk = per ? { ...(state._chatLook || {}), wall: ((state._chatWalls || {})[chatId] === 'none' ? '' : (state._chatWalls || {})[chatId]) || '__def' } : { ...(state._chatLook || {}) };
+  const lk = per ? { ...(state._chatLook || {}), wall: ((state._chatWalls || {})[chatId] === 'none' ? '' : (state._chatWalls || {})[chatId]) || '__def', theme: (state._chatThemes || {})[chatId] != null ? (state._chatThemes || {})[chatId] : '__def' } : { ...(state._chatLook || {}) };
   const ov = document.createElement('div'); ov.className = 'confirm-overlay';
   ov.innerHTML = `<div class="confirm-box" style="max-width:440px; width:94vw;">
-    <h3 style="margin:0 0 10px;">${per ? '🎨 רקע לשיחה הזו' : '🎨 עיצוב הצ׳אט'}</h3>
+    <h3 style="margin:0 0 10px;">${per ? '🎨 צבע ורקע לשיחה הזו' : '🎨 עיצוב הצ׳אט'}</h3>
     <div class="lk-prev" id="lkPrev"><div class="lk-head">צ׳אט</div><div class="lk-chat"><span class="lk-in">שלום, מה שלומך?</span><span class="lk-out">ברוך השם, הכל טוב 🙂</span></div></div>
-    <div class="lk-label"${per ? ' hidden' : ''}>צבע</div>
-    <div class="lk-themes"${per ? ' hidden' : ''}>${Object.entries(CHAT_THEMES).map(([k, t]) => `<button type="button" data-th="${k}" title="${t.name}"><span style="background:${t.head}"></span><span style="background:${t.out}"></span><small>${t.name}</small></button>`).join('')}</div>
+    <div class="lk-label">צבע</div>
+    <div class="lk-themes">${per ? '<button type="button" data-th="__def" title="כמו בכל הצ׳אטים"><small>כמו בכל הצ׳אטים</small></button>' : ''}${Object.entries(CHAT_THEMES).map(([k, t]) => `<button type="button" data-th="${k}" title="${t.name}"><span style="background:${t.head}"></span><span style="background:${t.out}"></span><small>${t.name}</small></button>`).join('')}</div>
     <div class="lk-label">תמונת רקע</div>
     <div class="lk-walls">
       ${per ? '<button type="button" data-wall="__def" class="lk-none" style="font-size:12px;">כמו בכל הצ׳אטים</button>' : ''}
@@ -11455,6 +11465,9 @@ function openChatLook(role, chatId){
   const prevApply = () => {
     if(per){
       const css = lk.wall === '__def' ? wallCss((state._chatLook || {}).wall) : wallCss(lk.wall);
+      const th = lk.theme === '__def' ? null : CHAT_THEMES[lk.theme], box = ov.querySelector('#lkPrev');
+      ['head','out','accent','chatbg'].forEach(k => { const val = th ? th[k === 'chatbg' ? 'bg' : k] : ''; if(val) box.style.setProperty('--wa-' + k, val); else box.style.removeProperty('--wa-' + k); });
+      box.classList.toggle('lk-per-th', !!th);
       lkChat.style.cssText = css ? `background:${css} !important; background-color:var(--wa-chatbg, #EFEAE2) !important;` : 'background:var(--wa-chatbg, #EFEAE2) !important;';
     } else { state._chatLook = lk; applyChatLook(); }
     ov.querySelectorAll('[data-th]').forEach(b => b.classList.toggle('on', b.dataset.th === (lk.theme || '')));
@@ -11473,8 +11486,10 @@ function openChatLook(role, chatId){
     if(per){
       const walls = { ...(state._chatWalls || {}) };
       if(lk.wall === '__def') delete walls[chatId]; else walls[chatId] = lk.wall || 'none';
-      await setMsgSoundPref(role, { chatWalls: walls });
-      ov.remove(); return showToast('הרקע של השיחה נשמר');
+      const ths = { ...(state._chatThemes || {}) };
+      if(lk.theme === '__def') delete ths[chatId]; else ths[chatId] = lk.theme || '';
+      await setMsgSoundPref(role, { chatWalls: walls, chatThemes: ths });
+      ov.remove(); return showToast('העיצוב של השיחה נשמר');
     }
     await setMsgSoundPref(role, { chatTheme: lk.theme || '', chatWall: lk.wall || '' });
     ov.remove(); showToast('העיצוב נשמר');
