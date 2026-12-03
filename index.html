@@ -1323,9 +1323,9 @@ body.v2 .card .actions .btn.ghost.small.active, body.v2 .chart-type .on{ backgro
 body.v2 .collapsible-header{ padding:16px 18px; font-weight:700; }
 body.v2 .collapsible-header .chevron{ width:28px; height:28px; border-radius:50%; background:var(--paper-alt); display:inline-flex; align-items:center; justify-content:center; }
 /* הגדרות */
-body.v2 [data-open-category]{ background:var(--surface) !important; border:1px solid color-mix(in srgb, var(--line) 70%, transparent) !important; border-radius:16px !important; padding:14px 16px !important; box-shadow:0 2px 8px rgba(18,41,63,.04); transition:transform .12s, box-shadow .12s; }
-body.v2 [data-open-category]:hover{ transform:translateY(-1px); box-shadow:0 6px 16px rgba(18,41,63,.08); }
-body.v2 [data-open-category] > span:last-child{ width:30px; height:30px; border-radius:50%; background:var(--paper-alt); display:inline-flex; align-items:center; justify-content:center; font-size:16px !important; }
+body.v2 [data-open-category], body.v2 [data-asub]{ background:var(--surface) !important; border:1px solid color-mix(in srgb, var(--line) 70%, transparent) !important; border-radius:16px !important; padding:14px 16px !important; box-shadow:0 2px 8px rgba(18,41,63,.04); transition:transform .12s, box-shadow .12s; }
+body.v2 [data-open-category]:hover, body.v2 [data-asub]:hover{ transform:translateY(-1px); box-shadow:0 6px 16px rgba(18,41,63,.08); }
+body.v2 [data-open-category] > span:last-child, body.v2 [data-asub] > span:last-child{ width:30px; height:30px; border-radius:50%; background:var(--paper-alt); display:inline-flex; align-items:center; justify-content:center; font-size:16px !important; }
 body.v2 .avatar-row .avatar, body.v2 .avatar-row .avatar-placeholder{ box-shadow:0 2px 10px rgba(18,41,63,.12); }
 /* משימות */
 body.v2 .task-item{ background:var(--surface); border:1px solid color-mix(in srgb, var(--line) 70%, transparent) !important; border-radius:14px; padding:10px 12px !important; margin-bottom:8px; box-shadow:0 2px 6px rgba(18,41,63,.04); }
@@ -8336,6 +8336,7 @@ async function renderEmployeeSettings(emp){
       if(cat && cat.action && cat.key === 'reminders'){ renderEmployeeReminders(emp); return; }
       if(cat && cat.action && cat.key === 'guide'){ renderEmployeeGuide(emp); return; }
       if(cat && cat.action && cat.key === 'docs'){ openEmpDocs(emp.id, emp.name, false); return; }
+      state._appearSub = null;
       renderEmployeeSettingsCategory(emp, btn.dataset.openCategory);
     };
   });
@@ -8348,10 +8349,17 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
   stopBreakWatchdog();
   const category = SETTINGS_CATEGORIES.find(c => c.key === categoryKey);
   const defs = EMPLOYEE_SETTINGS_DEFS.filter(d => d.category === categoryKey);
-  const APPEAR_GROUPS = [['colors', '🎨 צבעים'], ['design', '✨ עיצוב'], ['entry', '🚪 כניסה'], ['more', 'עוד']];
-  const appearSub = APPEAR_GROUPS.some(g => g[0] === state._appearSub) ? state._appearSub : 'colors';
-  const visibleDefs = categoryKey === 'appearance' ? defs.filter(d => d.group === appearSub) : defs;
-  setHeader(category ? (category.icon + ' ' + category.label) : 'הגדרות', '<button class="btn ghost small" id="settingsBackBtn">חזרה</button>');
+  const APPEAR_GROUPS = [
+    ['colors', '🎨', 'צבעים', 'צבע הכפתורים, הרקע והטקסט'],
+    ['design', '✨', 'עיצוב', 'העיצוב החדש ומצב כהה'],
+    ['entry', '🚪', 'כניסה', 'הודעת דירתא ותמונת הכניסה'],
+    ['more', '⚙️', 'עוד', 'אפשרויות נוספות']
+  ];
+  const appearSub = categoryKey === 'appearance' && APPEAR_GROUPS.some(g => g[0] === state._appearSub) ? state._appearSub : null;
+  const appearMenu = categoryKey === 'appearance' && !appearSub;
+  const visibleDefs = categoryKey === 'appearance' ? (appearSub ? defs.filter(d => d.group === appearSub) : []) : defs;
+  const appearGroup = appearSub ? APPEAR_GROUPS.find(g => g[0] === appearSub) : null;
+  setHeader(appearGroup ? (appearGroup[1] + ' ' + appearGroup[2]) : category ? (category.icon + ' ' + category.label) : 'הגדרות', '<button class="btn ghost small" id="settingsBackBtn">חזרה</button>');
   const settings = await getEmpSettings(emp.id);
   applyEmployeeTheme(settings);
 
@@ -8406,7 +8414,14 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
     </div>
     <div class="card">
       <h3>${category ? category.icon + ' ' + escapeHtml(category.label) : 'הגדרות'}</h3>
-      ${categoryKey === 'appearance' ? `<div class="tabs" style="margin-bottom:16px;">${APPEAR_GROUPS.map(g => `<button type="button" class="tab${g[0] === appearSub ? ' active' : ''}" data-asub="${g[0]}">${g[1]}</button>`).join('')}</div>` : ''}
+      ${appearMenu ? APPEAR_GROUPS.map((g, i) => `
+        <button type="button" data-asub="${g[0]}" style="width:100%; text-align:right; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; margin-top:${i === 0 ? '0' : '10px'}; background:var(--paper-alt); border:none; border-radius:12px; color:var(--ink); font:inherit; cursor:pointer;">
+          <span>
+            <span style="display:block; font-weight:600;">${g[1]} ${g[2]}</span>
+            <span class="hint" style="display:block; margin-top:2px; font-size:13px;">${g[3]}</span>
+          </span>
+          <span style="font-size:18px;">‹</span>
+        </button>`).join('') : ''}
       ${visibleDefs.map((def, i) => renderSettingField(def, i === 0)).join('')}
       ${categoryKey === 'sound' ? `
         <button type="button" id="openRemindersBtn" style="display:flex; align-items:flex-start; gap:10px; width:100%; margin-top:18px; padding:0; border:none; background:none; color:inherit; font:inherit; cursor:pointer; text-align:right;">
@@ -8419,7 +8434,10 @@ async function renderEmployeeSettingsCategory(emp, categoryKey){
     </div>
   `;
 
-  document.getElementById('settingsBackBtn').onclick = () => renderEmployeeSettings(emp);
+  document.getElementById('settingsBackBtn').onclick = () => {
+    if(appearSub){ state._appearSub = null; renderEmployeeSettingsCategory(emp, 'appearance'); return; }
+    state._appearSub = null; renderEmployeeSettings(emp);
+  };
   document.querySelectorAll('[data-asub]').forEach(b => b.onclick = () => { state._appearSub = b.dataset.asub; renderEmployeeSettingsCategory(emp, categoryKey); });
   const openRemBtn = document.getElementById('openRemindersBtn');
   if(openRemBtn) openRemBtn.onclick = () => renderEmployeeReminders(emp);
