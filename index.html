@@ -11130,9 +11130,37 @@ function headsUp(who, where, body, onOpen, onReply){
     inp.addEventListener('keydown', e => { if(e.key === 'Escape'){ hide(); } });
     form.onsubmit = async e => { e.preventDefault(); e.stopPropagation(); const v = inp.value.trim(); if(!v) return; form.querySelector('button').disabled = true; const ok = await onReply(v); if(ok){ hide(); showToast('התשובה נשלחה'); } else { form.querySelector('button').disabled = false; showToast('התשובה לא נשלחה'); } };
   }
-  let sy = null;
-  el.addEventListener('touchstart', e => { sy = e.touches[0].clientY; }, { passive: true });
-  el.addEventListener('touchmove', e => { if(sy !== null && e.touches[0].clientY - sy < -25){ sy = null; clearTimeout(t); hide(); } }, { passive: true });
+  // החלקה: הצידה (ימינה או שמאלה) – ההודעה זזה עם האצבע ועפה הצידה; למעלה – נעלמת
+  let sx = null, sy = null, dx = 0, mode = '', dragged = false;
+  el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; mode = ''; dragged = false; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if(sx === null) return;
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if(!mode){ if(Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my)) mode = 'x'; else if(my < -25){ sx = null; clearTimeout(t); hide(); return; } else if(Math.abs(my) > 12) mode = 'y'; }
+    if(mode === 'x'){
+      dragged = true; dx = mx; clearTimeout(t);
+      el.style.transition = 'none';
+      el.style.transform = 'translate(calc(-50% + ' + dx + 'px), 0)';
+      el.style.opacity = String(Math.max(.25, 1 - Math.abs(dx) / 300));
+    }
+  }, { passive: true });
+  const endSwipe = () => {
+    if(sx === null) return; sx = null;
+    if(mode !== 'x') return;
+    el.style.transition = 'transform .22s ease, opacity .22s ease';
+    if(Math.abs(dx) > 70){
+      clearTimeout(t);
+      el.style.transform = 'translate(calc(-50% + ' + (dx > 0 ? '110vw' : '-110vw') + '), 0)';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 240);
+    }else{
+      el.style.transform = ''; el.style.opacity = '';
+      t = setTimeout(hide, 3500);
+      setTimeout(() => { el.style.transition = ''; }, 240);
+    }
+  };
+  el.addEventListener('touchend', endSwipe); el.addEventListener('touchcancel', endSwipe);
+  el.addEventListener('click', e => { if(dragged){ e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
 }
 
 // ================= תיק עובד: empDocs/<עובד>.items [{id, name, cat, fileId, fileType, at, by}] =================
