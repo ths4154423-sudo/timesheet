@@ -4284,7 +4284,9 @@ function showSendHoursModal(ctx){
     const hasBaseConfig = !!(emailjsConfig && emailjsConfig.publicKey && emailjsConfig.templateId && window.emailjs);
     // If this employee has their own dedicated Service ID (set by the manager in "עריכת עובד"),
     // skip the "which account?" dropdown entirely and just send from their account directly.
-    const fixedServiceId = emp.emailjsServiceId || null;
+    // עובד בלי כתובת מייל משלו (ובלי חשבון שליחה ייעודי): הדוח נשלח אוטומטית ממייל האתר (חשבון השליחה הראשון שהמנהל הגדיר)
+    const siteSender = (!emp.emailjsServiceId && !emp.email && senders.length) ? senders[0] : null;
+    const fixedServiceId = emp.emailjsServiceId || (siteSender && siteSender.serviceId) || null;
     const canAutoSend = hasBaseConfig && (fixedServiceId || senders.length > 0) && managerEmail;
     const subject = `דוח שעות עבודה – ${emp.name} – ${monthLabel(month)}`;
 
@@ -4308,7 +4310,7 @@ function showSendHoursModal(ctx){
           </div>
           ` : ''}
           <div class="actions" style="justify-content:center; margin-top:16px;">
-            <button type="button" class="btn brass" id="autoSendBtn" style="padding:10px 22px;">🚀 שליחה אוטומטית${fixedServiceId ? ' מהמייל שלי' : ''}</button>
+            <button type="button" class="btn brass" id="autoSendBtn" style="padding:10px 22px;">🚀 שליחה אוטומטית${siteSender ? ' ממייל האתר' : fixedServiceId ? ' מהמייל שלי' : ''}</button>
           </div>
           <p class="hint" style="font-size:12.5px; margin-top:14px; margin-bottom:0;">או לחלופין:</p>
         ` : ''}
