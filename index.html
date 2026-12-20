@@ -2498,7 +2498,7 @@ function applyUiV2(on){
   if(!on){ if(nav) nav.remove(); clearInterval(state._v2navT); return; }
   if(!nav){
     nav = document.createElement('nav'); nav.id = 'v2nav';
-    nav.innerHTML = `<button type="button" data-v2="home"><b>🏠</b>בית</button><button type="button" data-v2="chat"><b>💬</b>צ׳אט<span class="v2cnt" id="v2chatN" hidden></span></button><button type="button" data-v2="tasks"><b>✔</b>משימות<span class="v2cnt" id="v2tasksN" hidden></span></button><button type="button" data-v2="settings"><b>⚙️</b>הגדרות</button>`;
+    nav.innerHTML = `<button type="button" data-v2="home"><b>🏠</b>בית</button>${state.currentEmployee && state.currentEmployee.chatDisabled ? '' : '<button type="button" data-v2="chat"><b>💬</b>צ׳אט<span class="v2cnt" id="v2chatN" hidden></span></button>'}<button type="button" data-v2="tasks"><b>✔</b>משימות<span class="v2cnt" id="v2tasksN" hidden></span></button><button type="button" data-v2="settings"><b>⚙️</b>הגדרות</button>`;
     document.body.appendChild(nav);
     nav.querySelectorAll('[data-v2]').forEach(b => b.onclick = () => {
       const emp = state.currentEmployee; if(!emp) return;
@@ -6025,6 +6025,10 @@ function renderEditEmployee(empId){
         <p class="hint" style="font-size:12.5px; margin-top:8px;">
           אם ממלאים כאן Service ID (אחרי חיבור חשבון המייל האישי של העובד ב-EmailJS), הדוחות שלו יישלחו אוטומטית מהחשבון הזה בלי שהוא יצטרך לבחור. משאירים ריק כדי שהעובד ימשיך לבחור מרשימת החשבונות המשותפת שבהגדרות.
         </p>
+        <label style="display:flex; align-items:center; gap:12px; margin-top:16px; cursor:pointer; font-size:15px; color:var(--ink);">
+          <input type="checkbox" class="toggle" id="editChatOff" ${emp.chatDisabled ? 'checked' : ''} />
+          <span><span style="font-weight:600;">כיבוי צ׳אט לעובד הזה</span><span class="hint" style="display:block; font-size:12.5px;">העובד לא יראה את הצ׳אט ולא יקבל התראות צ׳אט. הוא ממשיך לעבוד באתר כרגיל, והמנהל ממשיך לראות אותו.</span></span>
+        </label>
         <div class="error-msg" id="editEmpErr"></div>
         <div class="actions" style="justify-content:flex-start;">
           <button type="submit" class="btn brass">שמירת שינויים</button>
@@ -6094,6 +6098,7 @@ function renderEditEmployee(empId){
       payType: document.getElementById('editPayType').value,
       rate: Number(document.getElementById('editRate').value),
       emailjsServiceId: document.getElementById('editEmailjsServiceId').value.trim() || null,
+      chatDisabled: document.getElementById('editChatOff').checked,
     };
     const updatedList = state.employees.map(x => x.id === emp.id ? updatedEmp : x);
     const ok = await saveEmployees(updatedList);
@@ -6846,7 +6851,7 @@ async function renderEmployeeDashboard(emp, editingId, useCache){
   state.currentEmployee = emp;
   const empSettings = await getEmpSettings(emp.id);
   applyEmployeeTheme(empSettings);
-  setHeader('שלום, ' + emp.name, (empSettings.hideMirror ? '' : '<span class="mirror-grp" style="display:inline-flex; gap:2px;"><button class="btn ghost small" id="mirrorBtn" title="מראה">🪞 מראה</button><button class="btn ghost small" id="hideMirrorBtn" title="הסתרת המראה" style="padding-inline:8px;">✕</button></span> ') + '<button class="btn ghost small" id="chatBtn">💬 צ׳אט<span id="chatBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="tasksBtn">✔ משימות<span id="tasksBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="aiBtn" title="עוזר חכם">🤖 עוזר</button> <button class="btn ghost small" id="settingsBtn">⚙️ הגדרות</button> <button class="logout-link" id="logoutBtn" title="התנתקות"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><polyline points="8 7 3 12 8 17"/><line x1="3" y1="12" x2="15" y2="12"/></svg>התנתקות</button>');
+  setHeader('שלום, ' + emp.name, (empSettings.hideMirror ? '' : '<span class="mirror-grp" style="display:inline-flex; gap:2px;"><button class="btn ghost small" id="mirrorBtn" title="מראה">🪞 מראה</button><button class="btn ghost small" id="hideMirrorBtn" title="הסתרת המראה" style="padding-inline:8px;">✕</button></span> ') + (emp.chatDisabled ? '' : '<button class="btn ghost small" id="chatBtn">💬 צ׳אט<span id="chatBadge" class="tasks-badge"></span></button> ') + '<button class="btn ghost small" id="tasksBtn">✔ משימות<span id="tasksBadge" class="tasks-badge"></span></button> <button class="btn ghost small" id="aiBtn" title="עוזר חכם">🤖 עוזר</button> <button class="btn ghost small" id="settingsBtn">⚙️ הגדרות</button> <button class="logout-link" id="logoutBtn" title="התנתקות"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><polyline points="8 7 3 12 8 17"/><line x1="3" y1="12" x2="15" y2="12"/></svg>התנתקות</button>');
   setTimeout(() => maybeBirthdayGreeting(emp), 600);
   aiAllowedFor(emp.id).then(ok => { const x = document.getElementById('aiBtn'); if(x && !ok) x.remove(); }).catch(() => {});
   setTimeout(() => maybeV2Promo(emp, empSettings), 2200);
@@ -7409,8 +7414,7 @@ async function renderEmployeeDashboard(emp, editingId, useCache){
   // במצב עריכה אזור הסיכום לא מוצג, ולכן הרכיבים האלה לא קיימים. בלי הבדיקה הזו נזרקה כאן שגיאה,
   // שעצרה את המשך הפונקציה - ולכן כפתור "עדכון שינויים" בעריכה לא עשה כלום.
   checkEmpTasks(emp);
-  refreshChatBadge('emp');
-  startChatNotifier('emp');
+  if(!emp.chatDisabled){ refreshChatBadge('emp'); startChatNotifier('emp'); }
   const readoutHoursEl = document.getElementById('readoutHours');
   if(readoutHoursEl) readoutHoursEl.textContent = fmtHours(totalHours);
   const readoutPayEl = document.getElementById('readoutPay');
@@ -9272,7 +9276,7 @@ async function myChatGroups(me){
 async function chatContacts(role){
   let list;
   if(role === 'mgr') list = (state.employees || []).filter(e => !e.frozen).map(e => ({ id: e.id, name: e.name }));
-  else { const r = await bridge('emp-list'); list = (r.list || []).filter(e => e.id !== chatMe(role)); }
+  else { const r = await bridge('emp-list'); list = (r.list || []).filter(e => e.id !== chatMe(role) && !e.chatOff); }
   if(role !== 'mgr') list.unshift({ id: 'mgr', name: 'המנהל' });
   // שיחה עם עצמי – לפתקים, תזכורות וקבצים אישיים (כמו "הודעות לעצמי" בוואטסאפ)
   const meId = chatMe(role);
@@ -9318,6 +9322,7 @@ function chatTime(at){
   return (d === todayStr() ? '' : d.split('-').reverse().slice(0, 2).join('/') + ' ') + tm;
 }
 async function renderChatHome(role){
+  if(role !== 'mgr' && state.currentEmployee && state.currentEmployee.chatDisabled && !state.currentEmployee.chatOnly) return renderEmployeeDashboard(state.currentEmployee, null, true);
   if(state._chatWatch){ try{ state._chatWatch(); }catch(e){} state._chatWatch = null; }
   const me = chatMe(role);
   const target = role === 'mgr' ? document.getElementById('tabContent') : app;
